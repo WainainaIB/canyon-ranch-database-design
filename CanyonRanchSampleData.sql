@@ -1,495 +1,2308 @@
 -- =============================================================
--- Canyon Ranch — Sample Data
--- Fictional sample data for the academic case study only.
+-- Canyon Ranch - Sample Data
+-- Fictional data for an academic case study. Any resemblance to
+-- real people is coincidental. Phone numbers use the reserved
+-- 555-01xx range and e-mail addresses use example.com.
+--
 -- Run AFTER CanyonRanchDB_Updated.sql, on CanyonRanchDB, in SSMS.
 --
--- Notes / deviations from the final report, documented honestly:
--- * The report says every core table has at least 15 rows. That holds
---   for Guest, Reservation, ServiceAppointment, Staff, Service,
---   Package and Transaction in this file. It cannot hold for
---   Property: the case has only 5 properties, so 5 rows are given.
--- * Stay, appointment and folio dates are in June–August 2026,
---   matching the report's August 2026 peak-month finding.
--- * Every appointment falls within its stay's arrival/departure dates,
---   and every foreign key references an existing row.
+-- How the data was generated (domain rules applied):
+-- * Stays run from January 2005 to December 2006, inside the
+--   2000-2010 operating history the brief uses for dim_Date.
+-- * 48 guests and 99 stays; 29 guests return at least once.
+--   5 of 51 return visits are at a different property (the case
+--   puts cross-property traffic just below 10%).
+-- * Arrival months are weighted by property: Tucson toward
+--   January-April, the Berkshires toward June-October; the
+--   SpaClubs are roughly flat.
+-- * One reservation per stay, with the same guest, dates, party
+--   size and coordinator; one health questionnaire per reservation.
+-- * Every appointment falls inside its stay, uses a staff member
+--   listed in DELIVERS for that service, and never overlaps another
+--   appointment for the same staff member or the same guest.
+-- * About 93% of appointments are Completed; the rest are
+--   Cancelled or No-show. Appointments on a stay whose questionnaire
+--   reports pregnancy or recent surgery carry MedicalAlertFlag = 1.
+-- * Each stay has a folio: a package or room charge at the
+--   destination resorts (room base rate x nights), a service
+--   charge equal to the completed services' standard prices, and
+--   optional product purchases. One settled payment (TRANSACTION)
+--   per stay is linked to every folio line through PAYS.
+-- * No_Of_Visits counts lifetime visits, so it is at least the
+--   number of stays in this file; IsFirstTime = 1 only when it is 1.
+-- * Core tables have at least 15 rows, except PROPERTY: the case
+--   has exactly 5 properties.
 -- =============================================================
 USE CanyonRanchDB;
 GO
 
 -- STAFF (18 rows) --
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000001', N'Elena', N'Martinez', '2021-03-15', N'Full-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000002', N'James', N'Okafor', '2020-06-01', N'Full-time', N'Physician');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000003', N'Priya', N'Nair', '2022-01-10', N'Full-time', N'Trainer');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000004', N'Lucas', N'Meyer', '2019-09-01', N'Full-time', N'Coordinator');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000005', N'Aisha', N'Bello', '2021-11-01', N'Part-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000006', N'Noah', N'Kim', '2023-02-01', N'Full-time', N'Trainer');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000007', N'Sofia', N'Rossi', '2020-04-20', N'Full-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000008', N'David', N'Nguyen', '2022-08-15', N'On call', N'Physician');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000009', N'Maya', N'Patel', '2021-05-05', N'Full-time', N'Coordinator');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000010', N'Omar', N'Hassan', '2019-12-01', N'Full-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000011', N'Grace', N'Liu', '2023-04-01', N'Part-time', N'Trainer');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000012', N'Ben', N'Carter', '2020-10-12', N'Full-time', N'Coordinator');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000013', N'Lena', N'Fischer', '2022-03-01', N'Full-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000014', N'Carlos', N'Reyes', '2021-07-19', N'Full-time', N'Trainer');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000015', N'Hannah', N'Brooks', '2023-01-09', N'On call', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000016', N'Tom', N'Walsh', '2020-02-14', N'Full-time', N'Coordinator');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000017', N'Zoe', N'Adams', '2022-09-30', N'Part-time', N'Therapist');
-INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES (N'S000018', N'Ryan', N'Cole', '2021-08-23', N'Full-time', N'Trainer');
+INSERT INTO staff.STAFF (StaffID, FirstName, LastName, HireDate, EmploymentStatus, Role) VALUES
+  (N'S000001', N'Elena', N'Martinez', '1998-03-15', N'Full-time', N'Therapist'),
+  (N'S000002', N'James', N'Okafor', '1996-06-01', N'Full-time', N'Physician'),
+  (N'S000003', N'Priya', N'Nair', '2001-01-10', N'Full-time', N'Trainer'),
+  (N'S000004', N'Lucas', N'Meyer', '1995-09-01', N'Full-time', N'Coordinator'),
+  (N'S000005', N'Aisha', N'Bello', '2002-11-01', N'Part-time', N'Therapist'),
+  (N'S000006', N'Noah', N'Kim', '2003-02-01', N'Full-time', N'Trainer'),
+  (N'S000007', N'Sofia', N'Rossi', '1999-04-20', N'Full-time', N'Therapist'),
+  (N'S000008', N'David', N'Nguyen', '2000-08-15', N'On call', N'Physician'),
+  (N'S000009', N'Maya', N'Patel', '1997-05-05', N'Full-time', N'Coordinator'),
+  (N'S000010', N'Omar', N'Hassan', '1996-12-01', N'Full-time', N'Therapist'),
+  (N'S000011', N'Grace', N'Liu', '2003-04-01', N'Part-time', N'Trainer'),
+  (N'S000012', N'Ben', N'Carter', '1998-10-12', N'Full-time', N'Coordinator'),
+  (N'S000013', N'Lena', N'Fischer', '2000-03-01', N'Full-time', N'Therapist'),
+  (N'S000014', N'Carlos', N'Reyes', '1999-07-19', N'Full-time', N'Trainer'),
+  (N'S000015', N'Hannah', N'Brooks', '2004-01-09', N'On call', N'Therapist'),
+  (N'S000016', N'Tom', N'Walsh', '1995-02-14', N'Full-time', N'Coordinator'),
+  (N'S000017', N'Zoe', N'Adams', '2002-09-30', N'Part-time', N'Therapist'),
+  (N'S000018', N'Ryan', N'Cole', '2001-08-23', N'Full-time', N'Trainer');
 GO
 
 -- PGCOORDINATOR (4 rows) --
-INSERT INTO staff.PGCOORDINATOR (StaffID) VALUES (N'S000004');
-INSERT INTO staff.PGCOORDINATOR (StaffID) VALUES (N'S000009');
-INSERT INTO staff.PGCOORDINATOR (StaffID) VALUES (N'S000012');
-INSERT INTO staff.PGCOORDINATOR (StaffID) VALUES (N'S000016');
+INSERT INTO staff.PGCOORDINATOR (StaffID) VALUES
+  (N'S000004'),
+  (N'S000009'),
+  (N'S000012'),
+  (N'S000016');
 GO
 
--- GUEST (18 rows) --
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000001', N'Anna', N'Smith', '1985-04-12', N'Female', N'anna.smith@ex.com', N'12 Desert Lane', N'Tucson', N'AZ', N'85701', 6, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000002', N'Mark', N'Johnson', '1978-09-03', N'Male', N'mark.johnson@ex.com', N'45 Canyon Road', N'Lenox', N'MA', N'01240', 3, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000003', N'Sara', N'Lee', '1990-01-25', N'Female', N'sara.lee@ex.com', N'8 Palm Court', N'Las Vegas', N'NV', N'89109', 12, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000004', N'Tom', N'Brown', '1982-06-30', N'Male', N'tom.brown@ex.com', N'21 Lake Drive', N'Kissimmee', N'FL', N'34741', 2, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000005', N'Emily', N'Davis', '1995-11-18', N'Female', N'emily.davis@ex.com', N'77 Hill Street', N'Tucson', N'AZ', N'85701', 8, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000006', N'Chris', N'Wilson', '1975-02-14', N'Male', N'chris.wilson@ex.com', N'9 Ocean View', N'Lenox', N'MA', N'01240', 1, 1);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000007', N'Nina', N'Garcia', '1988-07-07', N'Female', N'nina.garcia@ex.com', N'34 Maple Ave', N'Las Vegas', N'NV', N'89109', 5, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000008', N'Paul', N'Miller', '1980-12-01', N'Male', N'paul.miller@ex.com', N'56 River Road', N'Kissimmee', N'FL', N'34741', 4, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000009', N'Laura', N'Taylor', '1992-03-22', N'Female', N'laura.taylor@ex.com', N'18 Sunset Blvd', N'Tucson', N'AZ', N'85701', 9, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000010', N'Kevin', N'Anderson', '1986-08-09', N'Male', N'kevin.anderson@ex.com', N'63 Pine Street', N'Lenox', N'MA', N'01240', 2, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000011', N'Julia', N'Thomas', '1991-05-16', N'Female', N'julia.thomas@ex.com', N'27 Birch Lane', N'Las Vegas', N'NV', N'89109', 11, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000012', N'Sam', N'White', '1979-10-28', N'Male', N'sam.white@ex.com', N'41 Cedar Way', N'Kissimmee', N'FL', N'34741', 3, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000013', N'Kate', N'Harris', '1984-01-30', N'Female', N'kate.harris@ex.com', N'15 Elm Street', N'Tucson', N'AZ', N'85701', 7, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000014', N'Dan', N'Clark', '1993-04-05', N'Male', N'dan.clark@ex.com', N'82 Oak Avenue', N'Lenox', N'MA', N'01240', 1, 1);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000015', N'Mia', N'Lewis', '1989-09-19', N'Female', N'mia.lewis@ex.com', N'19 Willow Rd', N'Las Vegas', N'NV', N'89109', 6, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000016', N'Alex', N'Walker', '1983-11-11', N'Male', N'alex.walker@ex.com', N'70 Harbor St', N'Kissimmee', N'FL', N'34741', 10, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000017', N'Ruth', N'Hall', '1977-06-17', N'Female', N'ruth.hall@ex.com', N'23 Garden Path', N'Tucson', N'AZ', N'85701', 4, 0);
-INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES (N'G000018', N'Joe', N'Young', '1994-02-08', N'Male', N'joe.young@ex.com', N'58 Forest Dr', N'Lenox', N'MA', N'01240', 2, 0);
+-- GUEST (48 rows) --
+INSERT INTO booking.GUEST (GuestID, FirstName, LastName, DateOfBirth, Gender, Email, Street, City, State, ZipCode, No_Of_Visits, IsFirstTime) VALUES
+  (N'G000001', N'Kate', N'Smith', '1954-12-09', N'Female', N'ksmith@example.com', N'279 Park Avenue', N'Dallas', N'TX', N'75205', 2, 0),
+  (N'G000002', N'Sara', N'Johnson', '1969-09-01', N'Female', N'sjohnson@example.com', N'481 Maple Avenue', N'Lenox', N'MA', N'01240', 10, 0),
+  (N'G000003', N'Julia', N'Lee', '1958-06-09', N'Female', N'jlee@example.com', N'23 Willow Road', N'San Francisco', N'CA', N'94115', 3, 0),
+  (N'G000004', N'Claire', N'Brown', '1967-11-14', N'Female', N'cbrown@example.com', N'62 River Road', N'Naples', N'FL', N'34102', 11, 0),
+  (N'G000005', N'Anna', N'Davis', '1980-12-24', N'Female', N'adavis@example.com', N'718 Palm Court', N'Naples', N'FL', N'34102', 11, 0),
+  (N'G000006', N'Jack', N'Wilson', '1950-01-16', N'Male', N'jwilson@example.com', N'754 Ocean View', N'Washington', N'DC', N'20007', 2, 0),
+  (N'G000007', N'Jack', N'Garcia', '1948-01-28', N'Male', N'jgarcia@example.com', N'170 Pine Street', N'New York', N'NY', N'10021', 8, 0),
+  (N'G000008', N'Ian', N'Miller', '1976-04-18', N'Male', N'imiller@example.com', N'870 Park Avenue', N'New York', N'NY', N'10021', 9, 0),
+  (N'G000009', N'Sara', N'Taylor', '1978-06-03', N'Female', N'staylor@example.com', N'207 Lake Drive', N'Dallas', N'TX', N'75205', 10, 0),
+  (N'G000010', N'Ian', N'Anderson', '1944-03-24', N'Male', N'ianderson@example.com', N'633 Oak Avenue', N'Greenwich', N'CT', N'06830', 11, 0),
+  (N'G000011', N'Louis', N'Thomas', '1961-03-03', N'Male', N'lthomas@example.com', N'807 Maple Avenue', N'New York', N'NY', N'10021', 4, 0),
+  (N'G000012', N'Julia', N'White', '1966-01-21', N'Female', N'jwhite@example.com', N'805 Sunset Boulevard', N'Greenwich', N'CT', N'06830', 9, 0),
+  (N'G000013', N'Kate', N'Harris', '1943-10-12', N'Female', N'kharris@example.com', N'970 Canyon Road', N'Naples', N'FL', N'34102', 11, 0),
+  (N'G000014', N'Julia', N'Clark', '1978-11-01', N'Female', N'jclark@example.com', N'706 Cedar Way', N'Naples', N'FL', N'34102', 8, 0),
+  (N'G000015', N'Chris', N'Lewis', '1970-07-22', N'Male', N'clewis@example.com', N'296 Pine Street', N'Seattle', N'WA', N'98112', 7, 0),
+  (N'G000016', N'Kevin', N'Walker', '1960-03-06', N'Male', N'kwalker@example.com', N'272 Hill Street', N'New York', N'NY', N'10021', 12, 0),
+  (N'G000017', N'Emily', N'Hall', '1943-07-02', N'Female', N'ehall@example.com', N'465 Forest Drive', N'Chicago', N'IL', N'60611', 10, 0),
+  (N'G000018', N'Tom', N'Young', '1977-03-15', N'Male', N'tyoung@example.com', N'254 Elm Street', N'Tucson', N'AZ', N'85718', 1, 1),
+  (N'G000019', N'Margaret', N'King', '1948-09-15', N'Female', N'mking@example.com', N'542 Maple Avenue', N'Denver', N'CO', N'80206', 9, 0),
+  (N'G000020', N'Martin', N'Wright', '1956-11-23', N'Male', N'mwright@example.com', N'798 Desert Lane', N'Atlanta', N'GA', N'30305', 3, 0),
+  (N'G000021', N'Joan', N'Scott', '1950-08-20', N'Female', N'jscott@example.com', N'87 Pine Street', N'Philadelphia', N'PA', N'19103', 6, 0),
+  (N'G000022', N'Diana', N'Green', '1948-12-16', N'Female', N'dgreen@example.com', N'620 Elm Street', N'Atlanta', N'GA', N'30305', 3, 0),
+  (N'G000023', N'Paula', N'Baker', '1954-10-25', N'Female', N'pbaker@example.com', N'902 Forest Drive', N'Boston', N'MA', N'02116', 10, 0),
+  (N'G000024', N'Ruth', N'Adams', '1955-03-14', N'Female', N'radams@example.com', N'631 Desert Lane', N'Denver', N'CO', N'80206', 7, 0),
+  (N'G000025', N'Edward', N'Nelson', '1964-04-05', N'Male', N'enelson@example.com', N'284 Hill Street', N'Naples', N'FL', N'34102', 10, 0),
+  (N'G000026', N'Tom', N'Hill', '1969-08-04', N'Male', N'thill@example.com', N'759 Oak Avenue', N'Houston', N'TX', N'77019', 7, 0),
+  (N'G000027', N'Louis', N'Campbell', '1942-01-26', N'Male', N'lcampbell@example.com', N'599 Pine Street', N'Atlanta', N'GA', N'30305', 5, 0),
+  (N'G000028', N'Diana', N'Mitchell', '1946-06-26', N'Female', N'dmitchell@example.com', N'727 Harbor Street', N'Miami', N'FL', N'33131', 3, 0),
+  (N'G000029', N'Lydia', N'Roberts', '1968-02-18', N'Female', N'lroberts@example.com', N'623 Canyon Road', N'Los Angeles', N'CA', N'90049', 7, 0),
+  (N'G000030', N'George', N'Carter', '1944-03-27', N'Male', N'gcarter@example.com', N'386 Desert Lane', N'Atlanta', N'GA', N'30305', 14, 0),
+  (N'G000031', N'Claire', N'Phillips', '1958-08-07', N'Female', N'cphillips@example.com', N'718 Garden Path', N'Dallas', N'TX', N'75205', 4, 0),
+  (N'G000032', N'Mia', N'Evans', '1943-03-25', N'Female', N'mevans@example.com', N'81 River Road', N'San Francisco', N'CA', N'94115', 3, 0),
+  (N'G000033', N'Dan', N'Turner', '1965-05-13', N'Male', N'dturner@example.com', N'767 Harbor Street', N'Washington', N'DC', N'20007', 1, 1),
+  (N'G000034', N'Dan', N'Torres', '1975-10-04', N'Male', N'dtorres@example.com', N'814 Forest Drive', N'Washington', N'DC', N'20007', 4, 0),
+  (N'G000035', N'Alex', N'Parker', '1967-12-26', N'Male', N'aparker@example.com', N'348 Lake Drive', N'Greenwich', N'CT', N'06830', 2, 0),
+  (N'G000036', N'Nina', N'Collins', '1951-10-08', N'Female', N'ncollins@example.com', N'666 River Road', N'Philadelphia', N'PA', N'19103', 5, 0),
+  (N'G000037', N'Margaret', N'Edwards', '1945-09-24', N'Female', N'medwards@example.com', N'518 Harbor Street', N'Tucson', N'AZ', N'85718', 4, 0),
+  (N'G000038', N'Kevin', N'Stewart', '1980-08-01', N'Male', N'kstewart@example.com', N'362 Hill Street', N'Tucson', N'AZ', N'85718', 3, 0),
+  (N'G000039', N'Jack', N'Morris', '1944-10-22', N'Male', N'jmorris@example.com', N'793 Hill Street', N'Chicago', N'IL', N'60611', 5, 0),
+  (N'G000040', N'Julia', N'Murphy', '1948-09-01', N'Female', N'jmurphy@example.com', N'241 Forest Drive', N'Houston', N'TX', N'77019', 3, 0),
+  (N'G000041', N'Emily', N'Rivera', '1959-09-10', N'Female', N'erivera@example.com', N'22 Beacon Street', N'Miami', N'FL', N'33131', 1, 1),
+  (N'G000042', N'Chris', N'Cooper', '1963-05-06', N'Male', N'ccooper@example.com', N'755 Lake Drive', N'Houston', N'TX', N'77019', 7, 0),
+  (N'G000043', N'Tom', N'Reed', '1965-12-03', N'Male', N'treed@example.com', N'572 River Road', N'Scottsdale', N'AZ', N'85251', 2, 0),
+  (N'G000044', N'Edward', N'Bailey', '1970-10-11', N'Male', N'ebailey@example.com', N'860 Desert Lane', N'Lenox', N'MA', N'01240', 5, 0),
+  (N'G000045', N'Louis', N'Bell', '1969-02-13', N'Male', N'lbell@example.com', N'43 Desert Lane', N'Miami', N'FL', N'33131', 1, 1),
+  (N'G000046', N'Diana', N'Gomez', '1956-03-16', N'Female', N'dgomez@example.com', N'490 Birch Lane', N'Miami', N'FL', N'33131', 3, 0),
+  (N'G000047', N'Kate', N'Kelly', '1958-11-02', N'Female', N'kkelly@example.com', N'571 Park Avenue', N'Dallas', N'TX', N'75205', 1, 1),
+  (N'G000048', N'Edward', N'Howard', '1970-10-01', N'Male', N'ehoward@example.com', N'866 Park Avenue', N'Lenox', N'MA', N'01240', 13, 0);
 GO
 
--- GUEST_PHONENO (18 rows) --
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0101', N'G000001');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0102', N'G000002');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0103', N'G000003');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0104', N'G000004');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0105', N'G000005');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0106', N'G000006');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0107', N'G000007');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0108', N'G000008');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0109', N'G000009');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0110', N'G000010');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0111', N'G000011');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0112', N'G000012');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0113', N'G000013');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0114', N'G000014');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0115', N'G000015');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0116', N'G000016');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0117', N'G000017');
-INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES (N'605-555-0118', N'G000018');
+-- GUEST_PHONENO (60 rows) --
+INSERT INTO booking.GUEST_PHONENO (PhoneNo, GuestID) VALUES
+  (N'214-555-0101', N'G000001'),
+  (N'413-555-0102', N'G000002'),
+  (N'415-555-0103', N'G000003'),
+  (N'239-555-0104', N'G000004'),
+  (N'239-555-0154', N'G000004'),
+  (N'239-555-0105', N'G000005'),
+  (N'202-555-0106', N'G000006'),
+  (N'212-555-0107', N'G000007'),
+  (N'212-555-0108', N'G000008'),
+  (N'212-555-0158', N'G000008'),
+  (N'214-555-0109', N'G000009'),
+  (N'203-555-0110', N'G000010'),
+  (N'212-555-0111', N'G000011'),
+  (N'203-555-0112', N'G000012'),
+  (N'203-555-0162', N'G000012'),
+  (N'239-555-0113', N'G000013'),
+  (N'239-555-0114', N'G000014'),
+  (N'206-555-0115', N'G000015'),
+  (N'212-555-0116', N'G000016'),
+  (N'212-555-0166', N'G000016'),
+  (N'312-555-0117', N'G000017'),
+  (N'520-555-0118', N'G000018'),
+  (N'303-555-0119', N'G000019'),
+  (N'404-555-0120', N'G000020'),
+  (N'404-555-0170', N'G000020'),
+  (N'215-555-0121', N'G000021'),
+  (N'404-555-0122', N'G000022'),
+  (N'617-555-0123', N'G000023'),
+  (N'303-555-0124', N'G000024'),
+  (N'303-555-0174', N'G000024'),
+  (N'239-555-0125', N'G000025'),
+  (N'713-555-0126', N'G000026'),
+  (N'404-555-0127', N'G000027'),
+  (N'305-555-0128', N'G000028'),
+  (N'305-555-0178', N'G000028'),
+  (N'310-555-0129', N'G000029'),
+  (N'404-555-0130', N'G000030'),
+  (N'214-555-0131', N'G000031'),
+  (N'415-555-0132', N'G000032'),
+  (N'415-555-0182', N'G000032'),
+  (N'202-555-0133', N'G000033'),
+  (N'202-555-0134', N'G000034'),
+  (N'203-555-0135', N'G000035'),
+  (N'215-555-0136', N'G000036'),
+  (N'215-555-0186', N'G000036'),
+  (N'520-555-0137', N'G000037'),
+  (N'520-555-0138', N'G000038'),
+  (N'312-555-0139', N'G000039'),
+  (N'713-555-0140', N'G000040'),
+  (N'713-555-0190', N'G000040'),
+  (N'305-555-0141', N'G000041'),
+  (N'713-555-0142', N'G000042'),
+  (N'480-555-0143', N'G000043'),
+  (N'413-555-0144', N'G000044'),
+  (N'413-555-0194', N'G000044'),
+  (N'305-555-0145', N'G000045'),
+  (N'305-555-0146', N'G000046'),
+  (N'214-555-0147', N'G000047'),
+  (N'413-555-0148', N'G000048'),
+  (N'413-555-0198', N'G000048');
 GO
 
--- PROPERTY (5 rows — the case has only 5 properties) --
-INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES (N'P000001', N'Tucson', N'Tucson, Arizona', N'Destination');
-INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES (N'P000002', N'Berkshires', N'Lenox, Massachusetts', N'Destination');
-INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES (N'P000003', N'Las Vegas', N'Las Vegas, Nevada', N'SpaClub');
-INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES (N'P000004', N'Kissimmee', N'Kissimmee, Florida', N'SpaClub');
-INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES (N'P000005', N'Queen Mary II', N'At Sea', N'SpaClub');
+-- PROPERTY (5 rows) - the case has two destination resorts and three SpaClubs --
+INSERT INTO property.PROPERTY (PropertyID, PropertyName, Location, PropertyType) VALUES
+  (N'P000001', N'Tucson', N'Tucson, Arizona', N'Destination'),
+  (N'P000002', N'Berkshires', N'Lenox, Massachusetts', N'Destination'),
+  (N'P000003', N'Las Vegas', N'Las Vegas, Nevada', N'SpaClub'),
+  (N'P000004', N'Kissimmee', N'Kissimmee, Florida', N'SpaClub'),
+  (N'P000005', N'Queen Mary 2', N'At sea', N'SpaClub');
 GO
 
--- ROOM (15 rows) --
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000001', N'101', N'Deluxe', 2, 250.0, N'P000001');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000002', N'102', N'Luxury Suite', 4, 400.0, N'P000002');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000003', N'103', N'Deluxe', 2, 250.0, N'P000003');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000004', N'104', N'Luxury Suite', 4, 400.0, N'P000004');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000005', N'105', N'Deluxe', 2, 250.0, N'P000005');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000006', N'106', N'Luxury Suite', 4, 400.0, N'P000001');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000007', N'107', N'Deluxe', 2, 250.0, N'P000002');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000008', N'108', N'Luxury Suite', 4, 400.0, N'P000003');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000009', N'109', N'Deluxe', 2, 250.0, N'P000004');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000010', N'110', N'Luxury Suite', 4, 400.0, N'P000005');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000011', N'111', N'Deluxe', 2, 250.0, N'P000001');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000012', N'112', N'Luxury Suite', 4, 400.0, N'P000002');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000013', N'113', N'Deluxe', 2, 250.0, N'P000003');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000014', N'114', N'Luxury Suite', 4, 400.0, N'P000004');
-INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES (N'R000015', N'115', N'Deluxe', 2, 250.0, N'P000005');
+-- ROOM (15 rows) - room inventory is kept for the two destination resorts --
+INSERT INTO property.ROOM (RoomID, RoomNo, RoomType, Capacity, BaseRate, PropertyID) VALUES
+  (N'R000001', N'101', N'Single', 1, 380.00, N'P000001'),
+  (N'R000002', N'102', N'Double', 2, 520.00, N'P000001'),
+  (N'R000003', N'103', N'Deluxe', 2, 640.00, N'P000001'),
+  (N'R000004', N'104', N'Deluxe', 2, 640.00, N'P000001'),
+  (N'R000005', N'201', N'Luxury Suite', 4, 890.00, N'P000001'),
+  (N'R000006', N'202', N'Double', 2, 520.00, N'P000001'),
+  (N'R000007', N'203', N'Single', 1, 380.00, N'P000001'),
+  (N'R000008', N'204', N'Luxury Suite', 4, 890.00, N'P000001'),
+  (N'R000009', N'1A', N'Single', 1, 380.00, N'P000002'),
+  (N'R000010', N'1B', N'Double', 2, 520.00, N'P000002'),
+  (N'R000011', N'1C', N'Deluxe', 2, 640.00, N'P000002'),
+  (N'R000012', N'2A', N'Deluxe', 2, 640.00, N'P000002'),
+  (N'R000013', N'2B', N'Luxury Suite', 4, 890.00, N'P000002'),
+  (N'R000014', N'2C', N'Double', 2, 520.00, N'P000002'),
+  (N'R000015', N'3A', N'Single', 1, 380.00, N'P000002');
 GO
 
--- DEPARTMENT (15 rows) --
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000001', 105000, N'Director1', N'Last1', N'P000001');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000002', 110000, N'Director2', N'Last2', N'P000002');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000003', 115000, N'Director3', N'Last3', N'P000003');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000004', 120000, N'Director4', N'Last4', N'P000004');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000005', 125000, N'Director5', N'Last5', N'P000005');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000006', 130000, N'Director6', N'Last6', N'P000001');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000007', 135000, N'Director7', N'Last7', N'P000002');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000008', 140000, N'Director8', N'Last8', N'P000003');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000009', 145000, N'Director9', N'Last9', N'P000004');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000010', 150000, N'Director10', N'Last10', N'P000005');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000011', 155000, N'Director11', N'Last11', N'P000001');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000012', 160000, N'Director12', N'Last12', N'P000002');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000013', 165000, N'Director13', N'Last13', N'P000003');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000014', 170000, N'Director14', N'Last14', N'P000004');
-INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES (N'E000015', 175000, N'Director15', N'Last15', N'P000005');
+-- DEPARTMENT (12 rows) --
+INSERT INTO property.DEPARTMENT (DepartmentID, DeptBudget, DirFirstName, DirLastName, PropertyID) VALUES
+  (N'E000001', 4200000.00, N'Laura', N'Bennett', N'P000001'),
+  (N'E000002', 3600000.00, N'Marcus', N'Ellery', N'P000001'),
+  (N'E000003', 2900000.00, N'Diane', N'Whitfield', N'P000001'),
+  (N'E000004', 3100000.00, N'Peter', N'Lindqvist', N'P000002'),
+  (N'E000005', 2700000.00, N'Rachel', N'Moreau', N'P000002'),
+  (N'E000006', 2200000.00, N'Samuel', N'Okafor', N'P000002'),
+  (N'E000007', 1500000.00, N'Teresa', N'Vance', N'P000003'),
+  (N'E000008', 650000.00, N'Victor', N'Hale', N'P000003'),
+  (N'E000009', 900000.00, N'Monica', N'Reyes', N'P000004'),
+  (N'E000010', 400000.00, N'Gordon', N'Pike', N'P000004'),
+  (N'E000011', 700000.00, N'Ingrid', N'Sorensen', N'P000005'),
+  (N'E000012', 300000.00, N'Felix', N'Grant', N'P000005');
 GO
 
 -- PACKAGE (15 rows) --
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000001', N'Deluxe Retreat', N'Summer', N'Deluxe', 3, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000002', N'Luxury Suite', N'Winter', N'Luxury Suite', 5, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000003', N'Wellness Week', N'Spring', N'Deluxe', 7, 1);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000004', N'Family Escape', N'Summer', N'Double', 4, 4);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000005', N'Couples Retreat', N'Autumn', N'Double', 3, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000006', N'Solo Reset', N'Winter', N'Single', 3, 1);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000007', N'Fitness Focus', N'Spring', N'Single', 5, 1);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000008', N'Spa Weekend', N'Summer', N'Deluxe', 3, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000009', N'Long Stay', N'Autumn', N'Luxury Suite', 7, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000010', N'Short Break', N'Winter', N'Single', 3, 1);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000011', N'Health Check', N'Spring', N'Deluxe', 4, 1);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000012', N'Active Holiday', N'Summer', N'Double', 6, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000013', N'Relaxation', N'Autumn', N'Deluxe', 5, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000014', N'Premium Week', N'Winter', N'Luxury Suite', 7, 2);
-INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES (N'K000015', N'Budget Stay', N'Spring', N'Single', 3, 1);
+INSERT INTO package.PACKAGE (PackageID, PackageName, Season, RoomType, NoOfNights, PartySize) VALUES
+  (N'K000001', N'Deluxe Retreat', N'Summer', N'Deluxe', 4, 2),
+  (N'K000002', N'Luxury Suite Escape', N'Winter', N'Luxury Suite', 5, 2),
+  (N'K000003', N'Wellness Week', N'Spring', N'Deluxe', 7, 1),
+  (N'K000004', N'Family Escape', N'Summer', N'Luxury Suite', 4, 4),
+  (N'K000005', N'Couples Retreat', N'Autumn', N'Double', 4, 2),
+  (N'K000006', N'Solo Reset', N'Winter', N'Single', 4, 1),
+  (N'K000007', N'Fitness Focus', N'Spring', N'Single', 5, 1),
+  (N'K000008', N'Spa Getaway', N'Summer', N'Deluxe', 4, 2),
+  (N'K000009', N'Long Stay', N'Autumn', N'Luxury Suite', 7, 2),
+  (N'K000010', N'Desert Winter Break', N'Winter', N'Double', 4, 2),
+  (N'K000011', N'Health Check', N'Spring', N'Deluxe', 4, 1),
+  (N'K000012', N'Active Adventure', N'Summer', N'Double', 6, 2),
+  (N'K000013', N'Autumn Renewal', N'Autumn', N'Deluxe', 5, 2),
+  (N'K000014', N'Premium Week', N'Winter', N'Luxury Suite', 7, 2),
+  (N'K000015', N'Weekend Sampler', N'Spring', N'Single', 4, 1);
 GO
 
--- SERVICEVOUCHER (15 rows) --
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH001', N'K000001', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH002', N'K000002', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH003', N'K000003', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH004', N'K000004', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH005', N'K000005', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH006', N'K000006', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH007', N'K000007', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH008', N'K000008', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH009', N'K000009', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH010', N'K000010', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH011', N'K000011', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH012', N'K000012', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH013', N'K000013', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH014', N'K000014', 150.00, 3);
-INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES (N'VCH015', N'K000015', 150.00, 3);
+-- SERVICEVOUCHER (30 rows) - HH = Health and Healing count, SPASPRT = Spa and Sports dollars --
+INSERT INTO package.SERVICEVOUCHER (VoucherType, PackageID, DollarAllowance, ServiceCountAllowance) VALUES
+  (N'HH', N'K000001', NULL, 1),
+  (N'SPASPRT', N'K000001', 400.00, NULL),
+  (N'HH', N'K000002', NULL, 1),
+  (N'SPASPRT', N'K000002', 500.00, NULL),
+  (N'HH', N'K000003', NULL, 2),
+  (N'SPASPRT', N'K000003', 700.00, NULL),
+  (N'HH', N'K000004', NULL, 1),
+  (N'SPASPRT', N'K000004', 400.00, NULL),
+  (N'HH', N'K000005', NULL, 1),
+  (N'SPASPRT', N'K000005', 400.00, NULL),
+  (N'HH', N'K000006', NULL, 1),
+  (N'SPASPRT', N'K000006', 400.00, NULL),
+  (N'HH', N'K000007', NULL, 1),
+  (N'SPASPRT', N'K000007', 500.00, NULL),
+  (N'HH', N'K000008', NULL, 1),
+  (N'SPASPRT', N'K000008', 400.00, NULL),
+  (N'HH', N'K000009', NULL, 2),
+  (N'SPASPRT', N'K000009', 700.00, NULL),
+  (N'HH', N'K000010', NULL, 1),
+  (N'SPASPRT', N'K000010', 400.00, NULL),
+  (N'HH', N'K000011', NULL, 1),
+  (N'SPASPRT', N'K000011', 400.00, NULL),
+  (N'HH', N'K000012', NULL, 2),
+  (N'SPASPRT', N'K000012', 600.00, NULL),
+  (N'HH', N'K000013', NULL, 1),
+  (N'SPASPRT', N'K000013', 500.00, NULL),
+  (N'HH', N'K000014', NULL, 2),
+  (N'SPASPRT', N'K000014', 700.00, NULL),
+  (N'HH', N'K000015', NULL, 1),
+  (N'SPASPRT', N'K000015', 400.00, NULL);
 GO
 
--- RESERVATION (18 rows) --
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0001', '2026-06-05', '2026-06-09', 2, N'Deluxe Retreat', N'Destination', N'Deluxe', N'S000004', N'G000001');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0002', '2026-06-09', '2026-06-13', 2, N'Luxury Suite', N'Destination', N'Deluxe', N'S000009', N'G000002');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0003', '2026-06-13', '2026-06-17', 2, N'Wellness Week', N'Destination', N'Deluxe', N'S000012', N'G000003');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0004', '2026-06-17', '2026-06-21', 2, N'Family Escape', N'Destination', N'Deluxe', N'S000016', N'G000004');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0005', '2026-06-21', '2026-06-25', 2, N'Couples Retreat', N'Destination', N'Deluxe', N'S000004', N'G000005');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0006', '2026-06-25', '2026-06-29', 2, N'Solo Reset', N'Destination', N'Deluxe', N'S000009', N'G000006');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0007', '2026-06-29', '2026-07-03', 2, N'Fitness Focus', N'Destination', N'Deluxe', N'S000012', N'G000007');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0008', '2026-07-03', '2026-07-07', 2, N'Spa Weekend', N'Destination', N'Deluxe', N'S000016', N'G000008');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0009', '2026-07-07', '2026-07-11', 2, N'Long Stay', N'Destination', N'Deluxe', N'S000004', N'G000009');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0010', '2026-07-11', '2026-07-15', 2, N'Short Break', N'Destination', N'Deluxe', N'S000009', N'G000010');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0011', '2026-07-15', '2026-07-19', 2, N'Health Check', N'Destination', N'Deluxe', N'S000012', N'G000011');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0012', '2026-07-19', '2026-07-23', 2, N'Active Holiday', N'Destination', N'Deluxe', N'S000016', N'G000012');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0013', '2026-07-23', '2026-07-27', 2, N'Relaxation', N'Destination', N'Deluxe', N'S000004', N'G000013');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0014', '2026-07-27', '2026-07-31', 2, N'Premium Week', N'Destination', N'Deluxe', N'S000009', N'G000014');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0015', '2026-07-31', '2026-08-04', 2, N'Budget Stay', N'Destination', N'Deluxe', N'S000012', N'G000015');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0016', '2026-08-04', '2026-08-08', 2, N'Deluxe Retreat', N'Destination', N'Deluxe', N'S000016', N'G000016');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0017', '2026-08-08', '2026-08-12', 2, N'Luxury Suite', N'Destination', N'Deluxe', N'S000004', N'G000017');
-INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES (N'RES0018', '2026-08-12', '2026-08-16', 2, N'Wellness Week', N'Destination', N'Deluxe', N'S000009', N'G000018');
+-- RESERVATION (99 rows) --
+INSERT INTO booking.RESERVATION (ReservationID, ArrivalDate, DepartureDate, NoOfGuest, PackageSelected, PropertyType, RoomType, StaffID, GuestID) VALUES
+  (N'RES0001', '2005-01-02', '2005-01-06', 2, N'Desert Winter Break', N'Destination', N'Double', N'S000016', N'G000037'),
+  (N'RES0002', '2005-01-21', '2005-01-25', 4, N'Family Escape', N'Destination', N'Luxury Suite', N'S000004', N'G000002'),
+  (N'RES0003', '2005-01-23', '2005-01-27', 2, N'Desert Winter Break', N'Destination', N'Double', N'S000016', N'G000019'),
+  (N'RES0004', '2005-02-10', '2005-02-15', 2, N'Luxury Suite Escape', N'Destination', N'Luxury Suite', N'S000016', N'G000042'),
+  (N'RES0005', '2005-02-15', '2005-02-19', 1, N'Solo Reset', N'Destination', N'Single', N'S000016', N'G000028'),
+  (N'RES0006', '2005-02-17', '2005-02-19', 1, NULL, N'SpaClub', NULL, N'S000004', N'G000044'),
+  (N'RES0007', '2005-02-18', '2005-02-22', 1, N'Solo Reset', N'Destination', N'Single', N'S000009', N'G000012'),
+  (N'RES0008', '2005-02-19', '2005-02-24', 2, N'Luxury Suite Escape', N'Destination', N'Luxury Suite', N'S000016', N'G000047'),
+  (N'RES0009', '2005-03-04', '2005-03-07', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000005'),
+  (N'RES0010', '2005-03-04', '2005-03-05', 1, NULL, N'SpaClub', NULL, N'S000016', N'G000022'),
+  (N'RES0011', '2005-03-06', '2005-03-08', 2, NULL, N'SpaClub', NULL, N'S000009', N'G000030'),
+  (N'RES0012', '2005-04-07', '2005-04-08', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000005'),
+  (N'RES0013', '2005-04-12', '2005-04-19', 1, N'Wellness Week', N'Destination', N'Deluxe', N'S000009', N'G000037'),
+  (N'RES0014', '2005-04-16', '2005-04-17', 1, NULL, N'SpaClub', NULL, N'S000012', N'G000046'),
+  (N'RES0015', '2005-04-22', '2005-04-24', 2, NULL, N'SpaClub', NULL, N'S000009', N'G000030'),
+  (N'RES0016', '2005-04-22', '2005-04-26', 1, N'Weekend Sampler', N'Destination', N'Single', N'S000004', N'G000048'),
+  (N'RES0017', '2005-05-23', '2005-05-27', 4, N'Family Escape', N'Destination', N'Luxury Suite', N'S000009', N'G000009'),
+  (N'RES0018', '2005-05-25', '2005-05-26', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000025'),
+  (N'RES0019', '2005-06-14', '2005-06-18', 2, N'Spa Getaway', N'Destination', N'Deluxe', N'S000012', N'G000032'),
+  (N'RES0020', '2005-07-01', '2005-07-04', 1, NULL, N'Destination', N'Deluxe', N'S000012', N'G000041'),
+  (N'RES0021', '2005-07-03', '2005-07-07', 4, N'Family Escape', N'Destination', N'Luxury Suite', N'S000009', N'G000023'),
+  (N'RES0022', '2005-07-07', '2005-07-10', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000004'),
+  (N'RES0023', '2005-07-10', '2005-07-13', 1, NULL, N'SpaClub', NULL, N'S000016', N'G000007'),
+  (N'RES0024', '2005-07-13', '2005-07-19', 2, N'Active Adventure', N'Destination', N'Double', N'S000012', N'G000024'),
+  (N'RES0025', '2005-07-16', '2005-07-17', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000005'),
+  (N'RES0026', '2005-07-18', '2005-07-20', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000038'),
+  (N'RES0027', '2005-07-19', '2005-07-23', 2, N'Spa Getaway', N'Destination', N'Deluxe', N'S000004', N'G000021'),
+  (N'RES0028', '2005-07-26', '2005-07-30', 4, N'Family Escape', N'Destination', N'Luxury Suite', N'S000009', N'G000035'),
+  (N'RES0029', '2005-08-09', '2005-08-11', 2, NULL, N'SpaClub', NULL, N'S000009', N'G000030'),
+  (N'RES0030', '2005-08-16', '2005-08-19', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000018'),
+  (N'RES0031', '2005-08-18', '2005-08-21', 1, NULL, N'Destination', N'Single', N'S000009', N'G000024'),
+  (N'RES0032', '2005-08-26', '2005-09-01', 2, N'Active Adventure', N'Destination', N'Double', N'S000016', N'G000023'),
+  (N'RES0033', '2005-09-08', '2005-09-09', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000043'),
+  (N'RES0034', '2005-09-11', '2005-09-18', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000004', N'G000039'),
+  (N'RES0035', '2005-09-15', '2005-09-17', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000005'),
+  (N'RES0036', '2005-09-15', '2005-09-16', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000012'),
+  (N'RES0037', '2005-09-24', '2005-09-25', 1, NULL, N'SpaClub', NULL, N'S000004', N'G000002'),
+  (N'RES0038', '2005-09-26', '2005-09-27', 1, NULL, N'SpaClub', NULL, N'S000009', N'G000007'),
+  (N'RES0039', '2005-10-01', '2005-10-05', 4, N'Family Escape', N'Destination', N'Luxury Suite', N'S000016', N'G000042'),
+  (N'RES0040', '2005-10-04', '2005-10-09', 2, N'Autumn Renewal', N'Destination', N'Deluxe', N'S000004', N'G000032'),
+  (N'RES0041', '2005-10-23', '2005-10-27', 2, N'Couples Retreat', N'Destination', N'Double', N'S000009', N'G000027'),
+  (N'RES0042', '2005-11-04', '2005-11-09', 2, N'Autumn Renewal', N'Destination', N'Deluxe', N'S000004', N'G000009'),
+  (N'RES0043', '2005-11-09', '2005-11-16', 1, N'Wellness Week', N'Destination', N'Deluxe', N'S000009', N'G000037'),
+  (N'RES0044', '2005-11-10', '2005-11-12', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000002'),
+  (N'RES0045', '2005-11-10', '2005-11-17', 2, N'Premium Week', N'Destination', N'Luxury Suite', N'S000004', N'G000011'),
+  (N'RES0046', '2005-11-10', '2005-11-11', 1, NULL, N'SpaClub', NULL, N'S000016', N'G000017'),
+  (N'RES0047', '2005-11-14', '2005-11-15', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000020'),
+  (N'RES0048', '2005-11-19', '2005-11-26', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000004', N'G000006'),
+  (N'RES0049', '2005-11-22', '2005-11-29', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000004', N'G000027'),
+  (N'RES0050', '2005-11-24', '2005-12-01', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000012', N'G000048'),
+  (N'RES0051', '2005-12-03', '2005-12-04', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000040'),
+  (N'RES0052', '2005-12-13', '2005-12-20', 2, N'Premium Week', N'Destination', N'Luxury Suite', N'S000004', N'G000016'),
+  (N'RES0053', '2005-12-15', '2005-12-16', 1, NULL, N'SpaClub', NULL, N'S000009', N'G000044'),
+  (N'RES0054', '2005-12-16', '2005-12-20', 2, N'Desert Winter Break', N'Destination', N'Double', N'S000009', N'G000034'),
+  (N'RES0055', '2005-12-18', '2005-12-21', 1, NULL, N'Destination', N'Double', N'S000009', N'G000011'),
+  (N'RES0056', '2006-01-08', '2006-01-12', 2, N'Spa Getaway', N'Destination', N'Deluxe', N'S000016', N'G000036'),
+  (N'RES0057', '2006-01-22', '2006-01-24', 1, NULL, N'SpaClub', NULL, N'S000012', N'G000017'),
+  (N'RES0058', '2006-02-10', '2006-02-17', 2, N'Premium Week', N'Destination', N'Luxury Suite', N'S000016', N'G000016'),
+  (N'RES0059', '2006-02-12', '2006-02-17', 2, NULL, N'Destination', N'Single', N'S000004', N'G000014'),
+  (N'RES0060', '2006-02-14', '2006-02-18', 1, N'Weekend Sampler', N'Destination', N'Single', N'S000009', N'G000040'),
+  (N'RES0061', '2006-02-16', '2006-02-19', 2, NULL, N'Destination', N'Deluxe', N'S000004', N'G000042'),
+  (N'RES0062', '2006-02-17', '2006-02-22', 2, N'Luxury Suite Escape', N'Destination', N'Luxury Suite', N'S000012', N'G000037'),
+  (N'RES0063', '2006-02-18', '2006-02-21', 2, NULL, N'Destination', N'Single', N'S000004', N'G000034'),
+  (N'RES0064', '2006-03-05', '2006-03-12', 1, N'Wellness Week', N'Destination', N'Deluxe', N'S000012', N'G000031'),
+  (N'RES0065', '2006-03-09', '2006-03-15', 2, N'Active Adventure', N'Destination', N'Double', N'S000009', N'G000011'),
+  (N'RES0066', '2006-03-14', '2006-03-19', 1, N'Fitness Focus', N'Destination', N'Single', N'S000012', N'G000016'),
+  (N'RES0067', '2006-03-14', '2006-03-18', 2, N'Desert Winter Break', N'Destination', N'Double', N'S000004', N'G000029'),
+  (N'RES0068', '2006-04-06', '2006-04-07', 1, NULL, N'SpaClub', NULL, N'S000016', N'G000002'),
+  (N'RES0069', '2006-04-14', '2006-04-18', 1, N'Health Check', N'Destination', N'Deluxe', N'S000016', N'G000019'),
+  (N'RES0070', '2006-04-15', '2006-04-16', 1, NULL, N'SpaClub', NULL, N'S000004', N'G000043'),
+  (N'RES0071', '2006-04-17', '2006-04-22', 1, N'Fitness Focus', N'Destination', N'Single', N'S000009', N'G000014'),
+  (N'RES0072', '2006-04-26', '2006-04-30', 1, N'Health Check', N'Destination', N'Deluxe', N'S000012', N'G000042'),
+  (N'RES0073', '2006-05-03', '2006-05-08', 1, NULL, N'Destination', N'Single', N'S000004', N'G000001'),
+  (N'RES0074', '2006-05-16', '2006-05-20', 1, N'Weekend Sampler', N'Destination', N'Single', N'S000016', N'G000048'),
+  (N'RES0075', '2006-05-23', '2006-05-30', 1, N'Wellness Week', N'Destination', N'Deluxe', N'S000016', N'G000008'),
+  (N'RES0076', '2006-06-04', '2006-06-07', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000046'),
+  (N'RES0077', '2006-06-07', '2006-06-10', 1, NULL, N'Destination', N'Double', N'S000012', N'G000026'),
+  (N'RES0078', '2006-06-10', '2006-06-11', 2, NULL, N'SpaClub', NULL, N'S000016', N'G000020'),
+  (N'RES0079', '2006-06-10', '2006-06-12', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000025'),
+  (N'RES0080', '2006-06-10', '2006-06-14', 2, N'Deluxe Retreat', N'Destination', N'Deluxe', N'S000004', N'G000045'),
+  (N'RES0081', '2006-06-13', '2006-06-18', 1, NULL, N'Destination', N'Single', N'S000016', N'G000010'),
+  (N'RES0082', '2006-06-25', '2006-07-01', 2, N'Active Adventure', N'Destination', N'Double', N'S000016', N'G000015'),
+  (N'RES0083', '2006-08-11', '2006-08-16', 2, NULL, N'Destination', N'Double', N'S000012', N'G000031'),
+  (N'RES0084', '2006-08-12', '2006-08-16', 2, N'Spa Getaway', N'Destination', N'Deluxe', N'S000004', N'G000029'),
+  (N'RES0085', '2006-08-14', '2006-08-18', 2, N'Spa Getaway', N'Destination', N'Deluxe', N'S000004', N'G000011'),
+  (N'RES0086', '2006-08-18', '2006-08-19', 2, NULL, N'SpaClub', NULL, N'S000012', N'G000025'),
+  (N'RES0087', '2006-08-23', '2006-08-25', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000022'),
+  (N'RES0088', '2006-09-23', '2006-09-30', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000016', N'G000013'),
+  (N'RES0089', '2006-09-23', '2006-09-25', 1, NULL, N'SpaClub', NULL, N'S000004', N'G000020'),
+  (N'RES0090', '2006-10-05', '2006-10-09', 2, N'Couples Retreat', N'Destination', N'Double', N'S000004', N'G000003'),
+  (N'RES0091', '2006-10-07', '2006-10-09', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000033'),
+  (N'RES0092', '2006-10-08', '2006-10-12', 2, N'Couples Retreat', N'Destination', N'Double', N'S000012', N'G000027'),
+  (N'RES0093', '2006-10-16', '2006-10-19', 1, NULL, N'SpaClub', NULL, N'S000016', N'G000046'),
+  (N'RES0094', '2006-10-20', '2006-10-27', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000012', N'G000040'),
+  (N'RES0095', '2006-11-01', '2006-11-05', 2, N'Couples Retreat', N'Destination', N'Double', N'S000012', N'G000004'),
+  (N'RES0096', '2006-12-03', '2006-12-10', 2, N'Long Stay', N'Destination', N'Luxury Suite', N'S000016', N'G000031'),
+  (N'RES0097', '2006-12-14', '2006-12-17', 1, NULL, N'SpaClub', NULL, N'S000012', N'G000044'),
+  (N'RES0098', '2006-12-16', '2006-12-18', 2, NULL, N'SpaClub', NULL, N'S000004', N'G000030'),
+  (N'RES0099', '2006-12-23', '2006-12-28', 2, N'Luxury Suite Escape', N'Destination', N'Luxury Suite', N'S000012', N'G000029');
 GO
 
--- STAY (18 rows) --
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00001', '2026-06-05', '2026-06-09', 2, N'G000001', N'P000001', N'K000001', N'S000004');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00002', '2026-06-09', '2026-06-13', 2, N'G000002', N'P000002', N'K000002', N'S000009');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00003', '2026-06-13', '2026-06-17', 2, N'G000003', N'P000003', N'K000003', N'S000012');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00004', '2026-06-17', '2026-06-21', 2, N'G000004', N'P000004', N'K000004', N'S000016');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00005', '2026-06-21', '2026-06-25', 2, N'G000005', N'P000005', N'K000005', N'S000004');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00006', '2026-06-25', '2026-06-29', 2, N'G000006', N'P000001', N'K000006', N'S000009');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00007', '2026-06-29', '2026-07-03', 2, N'G000007', N'P000002', N'K000007', N'S000012');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00008', '2026-07-03', '2026-07-07', 2, N'G000008', N'P000003', N'K000008', N'S000016');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00009', '2026-07-07', '2026-07-11', 2, N'G000009', N'P000004', N'K000009', N'S000004');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00010', '2026-07-11', '2026-07-15', 2, N'G000010', N'P000005', N'K000010', N'S000009');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00011', '2026-07-15', '2026-07-19', 2, N'G000011', N'P000001', N'K000011', N'S000012');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00012', '2026-07-19', '2026-07-23', 2, N'G000012', N'P000002', N'K000012', N'S000016');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00013', '2026-07-23', '2026-07-27', 2, N'G000013', N'P000003', N'K000013', N'S000004');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00014', '2026-07-27', '2026-07-31', 2, N'G000014', N'P000004', N'K000014', N'S000009');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00015', '2026-07-31', '2026-08-04', 2, N'G000015', N'P000005', N'K000015', N'S000012');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00016', '2026-08-04', '2026-08-08', 2, N'G000016', N'P000001', N'K000001', N'S000016');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00017', '2026-08-08', '2026-08-12', 2, N'G000017', N'P000002', N'K000002', N'S000004');
-INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES (N'ST00018', '2026-08-12', '2026-08-16', 2, N'G000018', N'P000003', N'K000003', N'S000009');
+-- STAY (99 rows) --
+INSERT INTO booking.STAY (StayID, ArrivalDate, DepartureDate, PartySize, GuestID, PropertyID, PackageID, StaffID) VALUES
+  (N'ST00001', '2005-01-02', '2005-01-06', 2, N'G000037', N'P000001', N'K000010', N'S000016'),
+  (N'ST00002', '2005-01-21', '2005-01-25', 4, N'G000002', N'P000001', N'K000004', N'S000004'),
+  (N'ST00003', '2005-01-23', '2005-01-27', 2, N'G000019', N'P000001', N'K000010', N'S000016'),
+  (N'ST00004', '2005-02-10', '2005-02-15', 2, N'G000042', N'P000001', N'K000002', N'S000016'),
+  (N'ST00005', '2005-02-15', '2005-02-19', 1, N'G000028', N'P000001', N'K000006', N'S000016'),
+  (N'ST00006', '2005-02-17', '2005-02-19', 1, N'G000044', N'P000003', NULL, N'S000004'),
+  (N'ST00007', '2005-02-18', '2005-02-22', 1, N'G000012', N'P000001', N'K000006', N'S000009'),
+  (N'ST00008', '2005-02-19', '2005-02-24', 2, N'G000047', N'P000001', N'K000002', N'S000016'),
+  (N'ST00009', '2005-03-04', '2005-03-07', 2, N'G000005', N'P000005', NULL, N'S000016'),
+  (N'ST00010', '2005-03-04', '2005-03-05', 1, N'G000022', N'P000003', NULL, N'S000016'),
+  (N'ST00011', '2005-03-06', '2005-03-08', 2, N'G000030', N'P000004', NULL, N'S000009'),
+  (N'ST00012', '2005-04-07', '2005-04-08', 2, N'G000005', N'P000005', NULL, N'S000004'),
+  (N'ST00013', '2005-04-12', '2005-04-19', 1, N'G000037', N'P000001', N'K000003', N'S000009'),
+  (N'ST00014', '2005-04-16', '2005-04-17', 1, N'G000046', N'P000004', NULL, N'S000012'),
+  (N'ST00015', '2005-04-22', '2005-04-24', 2, N'G000030', N'P000004', NULL, N'S000009'),
+  (N'ST00016', '2005-04-22', '2005-04-26', 1, N'G000048', N'P000001', N'K000015', N'S000004'),
+  (N'ST00017', '2005-05-23', '2005-05-27', 4, N'G000009', N'P000001', N'K000004', N'S000009'),
+  (N'ST00018', '2005-05-25', '2005-05-26', 2, N'G000025', N'P000004', NULL, N'S000004'),
+  (N'ST00019', '2005-06-14', '2005-06-18', 2, N'G000032', N'P000002', N'K000008', N'S000012'),
+  (N'ST00020', '2005-07-01', '2005-07-04', 1, N'G000041', N'P000002', NULL, N'S000012'),
+  (N'ST00021', '2005-07-03', '2005-07-07', 4, N'G000023', N'P000002', N'K000004', N'S000009'),
+  (N'ST00022', '2005-07-07', '2005-07-10', 2, N'G000004', N'P000005', NULL, N'S000016'),
+  (N'ST00023', '2005-07-10', '2005-07-13', 1, N'G000007', N'P000003', NULL, N'S000016'),
+  (N'ST00024', '2005-07-13', '2005-07-19', 2, N'G000024', N'P000002', N'K000012', N'S000012'),
+  (N'ST00025', '2005-07-16', '2005-07-17', 2, N'G000005', N'P000005', NULL, N'S000012'),
+  (N'ST00026', '2005-07-18', '2005-07-20', 2, N'G000038', N'P000003', NULL, N'S000012'),
+  (N'ST00027', '2005-07-19', '2005-07-23', 2, N'G000021', N'P000002', N'K000008', N'S000004'),
+  (N'ST00028', '2005-07-26', '2005-07-30', 4, N'G000035', N'P000002', N'K000004', N'S000009'),
+  (N'ST00029', '2005-08-09', '2005-08-11', 2, N'G000030', N'P000004', NULL, N'S000009'),
+  (N'ST00030', '2005-08-16', '2005-08-19', 2, N'G000018', N'P000005', NULL, N'S000016'),
+  (N'ST00031', '2005-08-18', '2005-08-21', 1, N'G000024', N'P000002', NULL, N'S000009'),
+  (N'ST00032', '2005-08-26', '2005-09-01', 2, N'G000023', N'P000002', N'K000012', N'S000016'),
+  (N'ST00033', '2005-09-08', '2005-09-09', 2, N'G000043', N'P000005', NULL, N'S000012'),
+  (N'ST00034', '2005-09-11', '2005-09-18', 2, N'G000039', N'P000002', N'K000009', N'S000004'),
+  (N'ST00035', '2005-09-15', '2005-09-17', 2, N'G000005', N'P000005', NULL, N'S000004'),
+  (N'ST00036', '2005-09-15', '2005-09-16', 2, N'G000012', N'P000004', NULL, N'S000016'),
+  (N'ST00037', '2005-09-24', '2005-09-25', 1, N'G000002', N'P000005', NULL, N'S000004'),
+  (N'ST00038', '2005-09-26', '2005-09-27', 1, N'G000007', N'P000003', NULL, N'S000009'),
+  (N'ST00039', '2005-10-01', '2005-10-05', 4, N'G000042', N'P000001', N'K000004', N'S000016'),
+  (N'ST00040', '2005-10-04', '2005-10-09', 2, N'G000032', N'P000002', N'K000013', N'S000004'),
+  (N'ST00041', '2005-10-23', '2005-10-27', 2, N'G000027', N'P000002', N'K000005', N'S000009'),
+  (N'ST00042', '2005-11-04', '2005-11-09', 2, N'G000009', N'P000001', N'K000013', N'S000004'),
+  (N'ST00043', '2005-11-09', '2005-11-16', 1, N'G000037', N'P000001', N'K000003', N'S000009'),
+  (N'ST00044', '2005-11-10', '2005-11-12', 2, N'G000002', N'P000005', NULL, N'S000012'),
+  (N'ST00045', '2005-11-10', '2005-11-17', 2, N'G000011', N'P000001', N'K000014', N'S000004'),
+  (N'ST00046', '2005-11-10', '2005-11-11', 1, N'G000017', N'P000003', NULL, N'S000016'),
+  (N'ST00047', '2005-11-14', '2005-11-15', 2, N'G000020', N'P000005', NULL, N'S000012'),
+  (N'ST00048', '2005-11-19', '2005-11-26', 2, N'G000006', N'P000001', N'K000009', N'S000004'),
+  (N'ST00049', '2005-11-22', '2005-11-29', 2, N'G000027', N'P000002', N'K000009', N'S000004'),
+  (N'ST00050', '2005-11-24', '2005-12-01', 2, N'G000048', N'P000001', N'K000009', N'S000012'),
+  (N'ST00051', '2005-12-03', '2005-12-04', 2, N'G000040', N'P000003', NULL, N'S000004'),
+  (N'ST00052', '2005-12-13', '2005-12-20', 2, N'G000016', N'P000001', N'K000014', N'S000004'),
+  (N'ST00053', '2005-12-15', '2005-12-16', 1, N'G000044', N'P000003', NULL, N'S000009'),
+  (N'ST00054', '2005-12-16', '2005-12-20', 2, N'G000034', N'P000001', N'K000010', N'S000009'),
+  (N'ST00055', '2005-12-18', '2005-12-21', 1, N'G000011', N'P000001', NULL, N'S000009'),
+  (N'ST00056', '2006-01-08', '2006-01-12', 2, N'G000036', N'P000001', N'K000008', N'S000016'),
+  (N'ST00057', '2006-01-22', '2006-01-24', 1, N'G000017', N'P000003', NULL, N'S000012'),
+  (N'ST00058', '2006-02-10', '2006-02-17', 2, N'G000016', N'P000001', N'K000014', N'S000016'),
+  (N'ST00059', '2006-02-12', '2006-02-17', 2, N'G000014', N'P000001', NULL, N'S000004'),
+  (N'ST00060', '2006-02-14', '2006-02-18', 1, N'G000040', N'P000001', N'K000015', N'S000009'),
+  (N'ST00061', '2006-02-16', '2006-02-19', 2, N'G000042', N'P000001', NULL, N'S000004'),
+  (N'ST00062', '2006-02-17', '2006-02-22', 2, N'G000037', N'P000001', N'K000002', N'S000012'),
+  (N'ST00063', '2006-02-18', '2006-02-21', 2, N'G000034', N'P000001', NULL, N'S000004'),
+  (N'ST00064', '2006-03-05', '2006-03-12', 1, N'G000031', N'P000002', N'K000003', N'S000012'),
+  (N'ST00065', '2006-03-09', '2006-03-15', 2, N'G000011', N'P000001', N'K000012', N'S000009'),
+  (N'ST00066', '2006-03-14', '2006-03-19', 1, N'G000016', N'P000001', N'K000007', N'S000012'),
+  (N'ST00067', '2006-03-14', '2006-03-18', 2, N'G000029', N'P000001', N'K000010', N'S000004'),
+  (N'ST00068', '2006-04-06', '2006-04-07', 1, N'G000002', N'P000005', NULL, N'S000016'),
+  (N'ST00069', '2006-04-14', '2006-04-18', 1, N'G000019', N'P000001', N'K000011', N'S000016'),
+  (N'ST00070', '2006-04-15', '2006-04-16', 1, N'G000043', N'P000005', NULL, N'S000004'),
+  (N'ST00071', '2006-04-17', '2006-04-22', 1, N'G000014', N'P000001', N'K000007', N'S000009'),
+  (N'ST00072', '2006-04-26', '2006-04-30', 1, N'G000042', N'P000001', N'K000011', N'S000012'),
+  (N'ST00073', '2006-05-03', '2006-05-08', 1, N'G000001', N'P000001', NULL, N'S000004'),
+  (N'ST00074', '2006-05-16', '2006-05-20', 1, N'G000048', N'P000001', N'K000015', N'S000016'),
+  (N'ST00075', '2006-05-23', '2006-05-30', 1, N'G000008', N'P000002', N'K000003', N'S000016'),
+  (N'ST00076', '2006-06-04', '2006-06-07', 2, N'G000046', N'P000004', NULL, N'S000016'),
+  (N'ST00077', '2006-06-07', '2006-06-10', 1, N'G000026', N'P000002', NULL, N'S000012'),
+  (N'ST00078', '2006-06-10', '2006-06-11', 2, N'G000020', N'P000005', NULL, N'S000016'),
+  (N'ST00079', '2006-06-10', '2006-06-12', 2, N'G000025', N'P000004', NULL, N'S000004'),
+  (N'ST00080', '2006-06-10', '2006-06-14', 2, N'G000045', N'P000001', N'K000001', N'S000004'),
+  (N'ST00081', '2006-06-13', '2006-06-18', 1, N'G000010', N'P000002', NULL, N'S000016'),
+  (N'ST00082', '2006-06-25', '2006-07-01', 2, N'G000015', N'P000002', N'K000012', N'S000016'),
+  (N'ST00083', '2006-08-11', '2006-08-16', 2, N'G000031', N'P000002', NULL, N'S000012'),
+  (N'ST00084', '2006-08-12', '2006-08-16', 2, N'G000029', N'P000001', N'K000008', N'S000004'),
+  (N'ST00085', '2006-08-14', '2006-08-18', 2, N'G000011', N'P000001', N'K000008', N'S000004'),
+  (N'ST00086', '2006-08-18', '2006-08-19', 2, N'G000025', N'P000004', NULL, N'S000012'),
+  (N'ST00087', '2006-08-23', '2006-08-25', 2, N'G000022', N'P000003', NULL, N'S000004'),
+  (N'ST00088', '2006-09-23', '2006-09-30', 2, N'G000013', N'P000002', N'K000009', N'S000016'),
+  (N'ST00089', '2006-09-23', '2006-09-25', 1, N'G000020', N'P000005', NULL, N'S000004'),
+  (N'ST00090', '2006-10-05', '2006-10-09', 2, N'G000003', N'P000001', N'K000005', N'S000004'),
+  (N'ST00091', '2006-10-07', '2006-10-09', 2, N'G000033', N'P000004', NULL, N'S000004'),
+  (N'ST00092', '2006-10-08', '2006-10-12', 2, N'G000027', N'P000002', N'K000005', N'S000012'),
+  (N'ST00093', '2006-10-16', '2006-10-19', 1, N'G000046', N'P000004', NULL, N'S000016'),
+  (N'ST00094', '2006-10-20', '2006-10-27', 2, N'G000040', N'P000001', N'K000009', N'S000012'),
+  (N'ST00095', '2006-11-01', '2006-11-05', 2, N'G000004', N'P000001', N'K000005', N'S000012'),
+  (N'ST00096', '2006-12-03', '2006-12-10', 2, N'G000031', N'P000002', N'K000009', N'S000016'),
+  (N'ST00097', '2006-12-14', '2006-12-17', 1, N'G000044', N'P000004', NULL, N'S000012'),
+  (N'ST00098', '2006-12-16', '2006-12-18', 2, N'G000030', N'P000004', NULL, N'S000004'),
+  (N'ST00099', '2006-12-23', '2006-12-28', 2, N'G000029', N'P000001', N'K000002', N'S000012');
 GO
 
 -- SERVICECATEGORY (5 rows) --
-INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES (N'C000001', N'Health and Healing');
-INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES (N'C000002', N'Spa');
-INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES (N'C000003', N'Sports');
-INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES (N'C000004', N'Complimentary');
-INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES (N'C000005', N'Nutrition');
+INSERT INTO service.SERVICECATEGORY (CategoryID, CategoryName) VALUES
+  (N'C000001', N'Health and Healing'),
+  (N'C000002', N'Spa'),
+  (N'C000003', N'Sports'),
+  (N'C000004', N'Complimentary'),
+  (N'C000005', N'Nutrition');
 GO
 
--- SERVICECATEGORY_SUBCATEGORY (10 rows) --
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000001', N'Massage');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000001', N'Therapy');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000002', N'Facial');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000002', N'Sauna');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000003', N'Yoga');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000003', N'Pilates');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000004', N'Lecture');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000004', N'Meditation');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000005', N'Consult');
-INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES (N'C000005', N'Workshop');
+-- SERVICECATEGORY_SUBCATEGORY (12 rows) --
+INSERT INTO service.SERVICECATEGORY_SUBCATEGORY (CategoryID, SubCategory) VALUES
+  (N'C000001', N'Medical Assessment'),
+  (N'C000001', N'Integrative Therapy'),
+  (N'C000002', N'Massage'),
+  (N'C000002', N'Skin Care'),
+  (N'C000002', N'Salon'),
+  (N'C000003', N'Fitness'),
+  (N'C000003', N'Mind-Body'),
+  (N'C000003', N'Aquatics'),
+  (N'C000004', N'Lecture'),
+  (N'C000004', N'Outdoor'),
+  (N'C000005', N'Consultation'),
+  (N'C000005', N'Workshop');
 GO
 
 -- SERVICE (18 rows) --
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000001', N'Massage Therapy', N'Full-body massage', 60, 120.00, 0, N'C000002');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000002', N'Yoga Class', N'Guided yoga session', 60, 45.00, 0, N'C000003');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000003', N'Nutrition Consult', N'One-to-one nutrition', 45, 90.00, 0, N'C000005');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000004', N'Hydrotherapy', N'Water-based therapy', 45, 110.00, 0, N'C000001');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000005', N'Pilates', N'Core strength class', 60, 55.00, 0, N'C000003');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000006', N'Sauna Session', N'Guided sauna', 30, 35.00, 0, N'C000002');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000007', N'Meditation', N'Guided meditation', 30, 25.00, 1, N'C000004');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000008', N'Fitness Assessment', N'Health and fitness check', 60, 95.00, 0, N'C000001');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000009', N'Facial Treatment', N'Skin care facial', 60, 130.00, 0, N'C000002');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000010', N'Strength Training', N'Personal training', 60, 80.00, 0, N'C000003');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000011', N'Lecture Wellness', N'Wellness lecture', 60, 0.00, 1, N'C000004');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000012', N'Acupuncture', N'Acupuncture session', 45, 105.00, 0, N'C000001');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000013', N'Swimming Lesson', N'Pool coaching', 45, 50.00, 0, N'C000003');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000014', N'Diet Workshop', N'Group nutrition workshop', 90, 60.00, 0, N'C000005');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000015', N'Aromatherapy', N'Essential oil therapy', 45, 85.00, 0, N'C000002');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000016', N'Hiking Guide', N'Guided outdoor hike', 120, 40.00, 0, N'C000003');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000017', N'Sleep Coaching', N'Sleep health consult', 45, 75.00, 0, N'C000001');
-INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES (N'V000018', N'Spa Manicure', N'Manicure and care', 45, 65.00, 0, N'C000002');
+INSERT INTO service.SERVICE (ServiceID, ServiceName, Description, DurationMinutes, StandardPrice, IsComplimentary, CategoryID) VALUES
+  (N'V000001', N'Massage Therapy', N'Full-body therapeutic massage', 60, 150.00, 0, N'C000002'),
+  (N'V000002', N'Yoga Class', N'Small-group guided yoga', 60, 30.00, 0, N'C000003'),
+  (N'V000003', N'Nutrition Consult', N'One-to-one consultation with a nutritionist', 45, 140.00, 0, N'C000005'),
+  (N'V000004', N'Hydrotherapy', N'Water-based therapeutic treatment', 45, 120.00, 0, N'C000001'),
+  (N'V000005', N'Pilates', N'Core strength session', 60, 35.00, 0, N'C000003'),
+  (N'V000006', N'Sauna Session', N'Guided herbal sauna', 30, 40.00, 0, N'C000002'),
+  (N'V000007', N'Meditation', N'Guided group meditation', 30, 0.00, 1, N'C000004'),
+  (N'V000008', N'Fitness Assessment', N'Physician-supervised fitness evaluation', 60, 175.00, 0, N'C000001'),
+  (N'V000009', N'Facial Treatment', N'Customized skin care facial', 60, 140.00, 0, N'C000002'),
+  (N'V000010', N'Strength Training', N'One-to-one personal training', 60, 95.00, 0, N'C000003'),
+  (N'V000011', N'Wellness Lecture', N'Evening lecture on healthy living', 60, 0.00, 1, N'C000004'),
+  (N'V000012', N'Acupuncture', N'Traditional acupuncture session', 45, 150.00, 0, N'C000001'),
+  (N'V000013', N'Swimming Lesson', N'Private pool coaching', 45, 60.00, 0, N'C000003'),
+  (N'V000014', N'Diet Workshop', N'Group healthy-eating workshop', 90, 75.00, 0, N'C000005'),
+  (N'V000015', N'Aromatherapy', N'Essential-oil massage', 45, 130.00, 0, N'C000002'),
+  (N'V000016', N'Guided Hike', N'Guided outdoor hike', 120, 0.00, 1, N'C000004'),
+  (N'V000017', N'Sleep Coaching', N'Sleep health consultation', 45, 160.00, 0, N'C000001'),
+  (N'V000018', N'Spa Manicure', N'Manicure and hand treatment', 45, 60.00, 0, N'C000002');
 GO
 
--- DELIVERS (18 rows) --
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000001', N'V000001');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000002', N'V000002');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000003', N'V000003');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000004', N'V000004');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000005', N'V000005');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000006', N'V000006');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000007', N'V000007');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000008', N'V000008');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000009', N'V000009');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000010', N'V000010');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000011', N'V000011');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000012', N'V000012');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000013', N'V000013');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000014', N'V000014');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000015', N'V000015');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000016', N'V000016');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000017', N'V000017');
-INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES (N'S000018', N'V000018');
+-- DELIVERS (51 rows) - which services each provider is qualified to deliver --
+INSERT INTO service.DELIVERS (StaffID, ServiceID) VALUES
+  (N'S000001', N'V000001'),
+  (N'S000001', N'V000015'),
+  (N'S000001', N'V000006'),
+  (N'S000002', N'V000008'),
+  (N'S000002', N'V000012'),
+  (N'S000002', N'V000017'),
+  (N'S000002', N'V000003'),
+  (N'S000003', N'V000002'),
+  (N'S000003', N'V000005'),
+  (N'S000003', N'V000007'),
+  (N'S000004', N'V000011'),
+  (N'S000004', N'V000014'),
+  (N'S000005', N'V000001'),
+  (N'S000005', N'V000009'),
+  (N'S000005', N'V000018'),
+  (N'S000006', N'V000010'),
+  (N'S000006', N'V000013'),
+  (N'S000006', N'V000016'),
+  (N'S000007', N'V000009'),
+  (N'S000007', N'V000015'),
+  (N'S000007', N'V000004'),
+  (N'S000008', N'V000012'),
+  (N'S000008', N'V000017'),
+  (N'S000008', N'V000003'),
+  (N'S000008', N'V000014'),
+  (N'S000009', N'V000011'),
+  (N'S000009', N'V000007'),
+  (N'S000010', N'V000001'),
+  (N'S000010', N'V000004'),
+  (N'S000010', N'V000006'),
+  (N'S000011', N'V000002'),
+  (N'S000011', N'V000005'),
+  (N'S000011', N'V000013'),
+  (N'S000012', N'V000003'),
+  (N'S000012', N'V000011'),
+  (N'S000013', N'V000009'),
+  (N'S000013', N'V000018'),
+  (N'S000013', N'V000015'),
+  (N'S000014', N'V000010'),
+  (N'S000014', N'V000016'),
+  (N'S000014', N'V000008'),
+  (N'S000015', N'V000001'),
+  (N'S000015', N'V000006'),
+  (N'S000016', N'V000007'),
+  (N'S000016', N'V000016'),
+  (N'S000017', N'V000018'),
+  (N'S000017', N'V000009'),
+  (N'S000017', N'V000006'),
+  (N'S000018', N'V000005'),
+  (N'S000018', N'V000010'),
+  (N'S000018', N'V000002');
 GO
 
--- SERVICEAPPOINTMENT (30 rows; each within its stay dates) --
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00001', N'V000001', N'S000001', '2026-06-06 10:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00002', N'V000002', N'S000002', '2026-06-10 11:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00003', N'V000003', N'S000003', '2026-06-14 12:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00004', N'V000004', N'S000004', '2026-06-18 13:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00005', N'V000005', N'S000005', '2026-06-22 14:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00006', N'V000006', N'S000006', '2026-06-26 10:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00007', N'V000007', N'S000007', '2026-06-30 11:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00008', N'V000008', N'S000008', '2026-07-04 12:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00009', N'V000009', N'S000009', '2026-07-08 13:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00010', N'V000010', N'S000010', '2026-07-12 14:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00011', N'V000011', N'S000011', '2026-07-16 10:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00012', N'V000012', N'S000012', '2026-07-20 11:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00013', N'V000013', N'S000013', '2026-07-24 12:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00014', N'V000014', N'S000014', '2026-07-28 13:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00015', N'V000015', N'S000015', '2026-08-01 14:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00016', N'V000016', N'S000016', '2026-08-05 10:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00017', N'V000017', N'S000017', '2026-08-09 11:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00018', N'V000018', N'S000018', '2026-08-13 12:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00001', N'V000001', N'S000001', '2026-06-06 13:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00002', N'V000002', N'S000002', '2026-06-10 14:00:00', N'Completed', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00003', N'V000003', N'S000003', '2026-06-14 10:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00004', N'V000004', N'S000004', '2026-06-18 11:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00005', N'V000005', N'S000005', '2026-06-22 12:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00006', N'V000006', N'S000006', '2026-06-26 13:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00007', N'V000007', N'S000007', '2026-06-30 14:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00008', N'V000008', N'S000008', '2026-07-04 10:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00009', N'V000009', N'S000009', '2026-07-08 11:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00010', N'V000010', N'S000010', '2026-07-12 12:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00011', N'V000011', N'S000011', '2026-07-16 13:00:00', N'Scheduled', 0);
-INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES (N'ST00012', N'V000012', N'S000012', '2026-07-20 14:00:00', N'Scheduled', 0);
+-- SERVICEAPPOINTMENT (711 rows); AppointmentID is an IDENTITY column --
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00001', N'V000005', N'S000003', '2005-01-02 13:30:00', N'Completed', 0),
+  (N'ST00001', N'V000006', N'S000017', '2005-01-02 16:30:00', N'Completed', 0),
+  (N'ST00001', N'V000008', N'S000002', '2005-01-03 09:30:00', N'Completed', 0),
+  (N'ST00001', N'V000006', N'S000010', '2005-01-03 16:30:00', N'Completed', 0),
+  (N'ST00001', N'V000004', N'S000007', '2005-01-04 08:30:00', N'Completed', 0),
+  (N'ST00001', N'V000018', N'S000017', '2005-01-04 13:00:00', N'Completed', 0),
+  (N'ST00001', N'V000018', N'S000013', '2005-01-05 08:30:00', N'Completed', 0),
+  (N'ST00001', N'V000006', N'S000015', '2005-01-05 12:30:00', N'Completed', 0),
+  (N'ST00001', N'V000006', N'S000015', '2005-01-05 16:30:00', N'Completed', 0),
+  (N'ST00002', N'V000003', N'S000002', '2005-01-21 14:00:00', N'Completed', 1),
+  (N'ST00002', N'V000018', N'S000013', '2005-01-21 15:30:00', N'Completed', 1),
+  (N'ST00002', N'V000009', N'S000007', '2005-01-22 08:00:00', N'Completed', 1),
+  (N'ST00002', N'V000018', N'S000005', '2005-01-23 10:30:00', N'Completed', 1),
+  (N'ST00002', N'V000012', N'S000008', '2005-01-23 12:00:00', N'Completed', 1),
+  (N'ST00002', N'V000015', N'S000007', '2005-01-23 14:30:00', N'Completed', 1),
+  (N'ST00003', N'V000009', N'S000013', '2005-01-23 14:30:00', N'Completed', 0),
+  (N'ST00002', N'V000012', N'S000008', '2005-01-24 11:30:00', N'Cancelled', 1),
+  (N'ST00003', N'V000004', N'S000007', '2005-01-24 12:30:00', N'Completed', 0),
+  (N'ST00003', N'V000004', N'S000007', '2005-01-24 13:30:00', N'Completed', 0),
+  (N'ST00002', N'V000010', N'S000014', '2005-01-24 16:00:00', N'Completed', 1),
+  (N'ST00003', N'V000016', N'S000016', '2005-01-25 08:30:00', N'Completed', 0),
+  (N'ST00003', N'V000015', N'S000013', '2005-01-25 11:00:00', N'Completed', 0),
+  (N'ST00003', N'V000005', N'S000018', '2005-01-25 14:00:00', N'Completed', 0),
+  (N'ST00003', N'V000005', N'S000018', '2005-01-26 13:00:00', N'Completed', 0),
+  (N'ST00003', N'V000015', N'S000013', '2005-01-26 14:30:00', N'Completed', 0),
+  (N'ST00004', N'V000013', N'S000006', '2005-02-10 14:00:00', N'Completed', 0),
+  (N'ST00004', N'V000009', N'S000013', '2005-02-10 15:30:00', N'Completed', 0),
+  (N'ST00004', N'V000014', N'S000008', '2005-02-10 16:30:00', N'Completed', 0),
+  (N'ST00004', N'V000010', N'S000018', '2005-02-11 11:00:00', N'Completed', 0),
+  (N'ST00004', N'V000018', N'S000013', '2005-02-11 14:30:00', N'Completed', 0),
+  (N'ST00004', N'V000010', N'S000006', '2005-02-12 13:30:00', N'Completed', 0),
+  (N'ST00004', N'V000005', N'S000018', '2005-02-13 16:30:00', N'Completed', 0),
+  (N'ST00004', N'V000010', N'S000018', '2005-02-14 14:30:00', N'Completed', 0),
+  (N'ST00005', N'V000018', N'S000005', '2005-02-15 13:00:00', N'Completed', 0),
+  (N'ST00005', N'V000004', N'S000007', '2005-02-15 14:30:00', N'Completed', 0),
+  (N'ST00005', N'V000018', N'S000005', '2005-02-15 16:00:00', N'Completed', 0),
+  (N'ST00005', N'V000001', N'S000001', '2005-02-16 09:00:00', N'Completed', 0),
+  (N'ST00005', N'V000016', N'S000014', '2005-02-16 11:00:00', N'Completed', 0),
+  (N'ST00005', N'V000008', N'S000002', '2005-02-16 15:00:00', N'Completed', 0),
+  (N'ST00005', N'V000017', N'S000002', '2005-02-17 08:30:00', N'Completed', 0),
+  (N'ST00005', N'V000014', N'S000008', '2005-02-17 09:30:00', N'Completed', 0),
+  (N'ST00005', N'V000011', N'S000009', '2005-02-17 14:00:00', N'Completed', 0),
+  (N'ST00006', N'V000018', N'S000013', '2005-02-17 14:00:00', N'Completed', 0),
+  (N'ST00006', N'V000015', N'S000001', '2005-02-17 15:30:00', N'Completed', 0),
+  (N'ST00006', N'V000015', N'S000013', '2005-02-17 16:30:00', N'Completed', 0),
+  (N'ST00006', N'V000001', N'S000015', '2005-02-18 09:00:00', N'Completed', 0),
+  (N'ST00006', N'V000018', N'S000005', '2005-02-18 10:00:00', N'Completed', 0),
+  (N'ST00007', N'V000010', N'S000014', '2005-02-18 13:30:00', N'Cancelled', 0),
+  (N'ST00006', N'V000002', N'S000018', '2005-02-18 14:30:00', N'Completed', 0),
+  (N'ST00007', N'V000018', N'S000005', '2005-02-18 15:00:00', N'Completed', 0),
+  (N'ST00005', N'V000001', N'S000005', '2005-02-18 16:00:00', N'Completed', 0),
+  (N'ST00007', N'V000009', N'S000005', '2005-02-19 10:00:00', N'Completed', 0),
+  (N'ST00007', N'V000013', N'S000011', '2005-02-19 12:00:00', N'Completed', 0),
+  (N'ST00008', N'V000018', N'S000013', '2005-02-19 15:00:00', N'Completed', 0),
+  (N'ST00008', N'V000006', N'S000017', '2005-02-20 09:30:00', N'Completed', 0),
+  (N'ST00008', N'V000007', N'S000003', '2005-02-20 13:30:00', N'Completed', 0),
+  (N'ST00007', N'V000010', N'S000018', '2005-02-20 15:30:00', N'Completed', 0),
+  (N'ST00008', N'V000010', N'S000018', '2005-02-21 11:00:00', N'Completed', 0),
+  (N'ST00007', N'V000014', N'S000008', '2005-02-21 12:00:00', N'Completed', 0),
+  (N'ST00008', N'V000002', N'S000011', '2005-02-21 15:00:00', N'Completed', 0),
+  (N'ST00008', N'V000001', N'S000001', '2005-02-21 16:30:00', N'Completed', 0),
+  (N'ST00008', N'V000015', N'S000001', '2005-02-22 08:00:00', N'Completed', 0),
+  (N'ST00008', N'V000008', N'S000002', '2005-02-22 11:00:00', N'Completed', 0),
+  (N'ST00008', N'V000015', N'S000013', '2005-02-23 12:30:00', N'No-show', 0),
+  (N'ST00008', N'V000016', N'S000014', '2005-02-23 16:00:00', N'Completed', 0),
+  (N'ST00009', N'V000002', N'S000003', '2005-03-04 14:00:00', N'Completed', 1),
+  (N'ST00010', N'V000006', N'S000015', '2005-03-04 14:00:00', N'Completed', 0),
+  (N'ST00010', N'V000002', N'S000011', '2005-03-04 15:00:00', N'Completed', 0),
+  (N'ST00009', N'V000006', N'S000017', '2005-03-04 16:30:00', N'Completed', 1),
+  (N'ST00010', N'V000010', N'S000018', '2005-03-04 16:30:00', N'No-show', 0),
+  (N'ST00009', N'V000018', N'S000017', '2005-03-05 14:30:00', N'No-show', 1),
+  (N'ST00009', N'V000018', N'S000005', '2005-03-05 16:00:00', N'Completed', 1),
+  (N'ST00009', N'V000010', N'S000006', '2005-03-06 12:30:00', N'Completed', 1),
+  (N'ST00011', N'V000009', N'S000005', '2005-03-06 13:00:00', N'Completed', 0),
+  (N'ST00009', N'V000005', N'S000018', '2005-03-06 14:00:00', N'Completed', 1),
+  (N'ST00011', N'V000018', N'S000013', '2005-03-06 14:30:00', N'Completed', 0),
+  (N'ST00009', N'V000002', N'S000018', '2005-03-06 16:00:00', N'Completed', 1),
+  (N'ST00011', N'V000009', N'S000005', '2005-03-07 14:30:00', N'Completed', 0),
+  (N'ST00011', N'V000002', N'S000003', '2005-03-07 15:30:00', N'Completed', 0),
+  (N'ST00012', N'V000013', N'S000006', '2005-04-07 13:30:00', N'Completed', 0),
+  (N'ST00012', N'V000009', N'S000007', '2005-04-07 14:30:00', N'Completed', 0),
+  (N'ST00012', N'V000001', N'S000005', '2005-04-07 16:30:00', N'Completed', 0),
+  (N'ST00013', N'V000006', N'S000015', '2005-04-12 13:00:00', N'Completed', 0),
+  (N'ST00013', N'V000011', N'S000009', '2005-04-12 14:30:00', N'Completed', 0),
+  (N'ST00013', N'V000003', N'S000002', '2005-04-12 15:30:00', N'Completed', 0),
+  (N'ST00013', N'V000004', N'S000010', '2005-04-13 08:00:00', N'Completed', 0),
+  (N'ST00013', N'V000002', N'S000011', '2005-04-13 10:00:00', N'Completed', 0),
+  (N'ST00013', N'V000009', N'S000007', '2005-04-14 09:30:00', N'Completed', 0),
+  (N'ST00013', N'V000005', N'S000011', '2005-04-15 09:30:00', N'Completed', 0),
+  (N'ST00013', N'V000004', N'S000007', '2005-04-15 15:00:00', N'Completed', 0),
+  (N'ST00013', N'V000018', N'S000013', '2005-04-16 08:00:00', N'Cancelled', 0),
+  (N'ST00013', N'V000018', N'S000013', '2005-04-16 14:00:00', N'Completed', 0),
+  (N'ST00014', N'V000004', N'S000007', '2005-04-16 14:00:00', N'Completed', 0),
+  (N'ST00013', N'V000012', N'S000002', '2005-04-16 15:00:00', N'Completed', 0),
+  (N'ST00013', N'V000010', N'S000014', '2005-04-17 13:00:00', N'Cancelled', 0),
+  (N'ST00013', N'V000006', N'S000001', '2005-04-18 09:00:00', N'Completed', 0),
+  (N'ST00013', N'V000003', N'S000012', '2005-04-18 10:30:00', N'Completed', 0),
+  (N'ST00013', N'V000013', N'S000011', '2005-04-18 15:30:00', N'Completed', 0),
+  (N'ST00015', N'V000013', N'S000006', '2005-04-22 13:30:00', N'Completed', 0),
+  (N'ST00016', N'V000010', N'S000014', '2005-04-22 13:30:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00015', N'V000001', N'S000001', '2005-04-22 14:30:00', N'Completed', 0),
+  (N'ST00016', N'V000014', N'S000008', '2005-04-22 15:30:00', N'No-show', 0),
+  (N'ST00015', N'V000005', N'S000018', '2005-04-22 16:00:00', N'Completed', 0),
+  (N'ST00015', N'V000015', N'S000001', '2005-04-23 10:00:00', N'Completed', 0),
+  (N'ST00016', N'V000017', N'S000002', '2005-04-23 14:00:00', N'Completed', 0),
+  (N'ST00015', N'V000005', N'S000018', '2005-04-23 16:00:00', N'Cancelled', 0),
+  (N'ST00016', N'V000018', N'S000017', '2005-04-24 08:30:00', N'Completed', 0),
+  (N'ST00016', N'V000015', N'S000013', '2005-04-24 12:00:00', N'Completed', 0),
+  (N'ST00016', N'V000016', N'S000016', '2005-04-24 16:00:00', N'Completed', 0),
+  (N'ST00016', N'V000007', N'S000009', '2005-04-25 16:30:00', N'Completed', 0),
+  (N'ST00017', N'V000010', N'S000006', '2005-05-23 15:00:00', N'Completed', 0),
+  (N'ST00017', N'V000017', N'S000008', '2005-05-23 16:00:00', N'Completed', 0),
+  (N'ST00017', N'V000004', N'S000007', '2005-05-24 08:30:00', N'Completed', 0),
+  (N'ST00017', N'V000003', N'S000008', '2005-05-25 13:00:00', N'Completed', 0),
+  (N'ST00018', N'V000006', N'S000015', '2005-05-25 13:00:00', N'Completed', 0),
+  (N'ST00018', N'V000013', N'S000006', '2005-05-25 14:30:00', N'Completed', 0),
+  (N'ST00017', N'V000011', N'S000004', '2005-05-25 15:00:00', N'Completed', 0),
+  (N'ST00018', N'V000010', N'S000014', '2005-05-25 16:30:00', N'Completed', 0),
+  (N'ST00017', N'V000009', N'S000017', '2005-05-26 09:30:00', N'Completed', 0),
+  (N'ST00017', N'V000015', N'S000001', '2005-05-26 13:30:00', N'Completed', 0),
+  (N'ST00017', N'V000007', N'S000003', '2005-05-26 15:30:00', N'Completed', 0),
+  (N'ST00019', N'V000006', N'S000010', '2005-06-14 15:00:00', N'Completed', 0),
+  (N'ST00019', N'V000015', N'S000013', '2005-06-15 08:00:00', N'Completed', 0),
+  (N'ST00019', N'V000018', N'S000017', '2005-06-15 09:00:00', N'Completed', 0),
+  (N'ST00019', N'V000018', N'S000013', '2005-06-15 12:30:00', N'Completed', 0),
+  (N'ST00019', N'V000012', N'S000002', '2005-06-16 13:00:00', N'Completed', 0),
+  (N'ST00019', N'V000001', N'S000010', '2005-06-17 08:30:00', N'Completed', 0),
+  (N'ST00019', N'V000017', N'S000008', '2005-06-17 12:00:00', N'Completed', 0),
+  (N'ST00020', N'V000001', N'S000015', '2005-07-01 15:00:00', N'No-show', 0),
+  (N'ST00020', N'V000001', N'S000010', '2005-07-02 09:00:00', N'Completed', 0),
+  (N'ST00020', N'V000009', N'S000013', '2005-07-02 14:00:00', N'Completed', 0),
+  (N'ST00020', N'V000010', N'S000006', '2005-07-03 11:30:00', N'Completed', 0),
+  (N'ST00021', N'V000018', N'S000017', '2005-07-03 13:00:00', N'Completed', 0),
+  (N'ST00021', N'V000017', N'S000008', '2005-07-03 14:00:00', N'Completed', 0),
+  (N'ST00021', N'V000004', N'S000007', '2005-07-03 16:30:00', N'Completed', 0),
+  (N'ST00021', N'V000004', N'S000010', '2005-07-04 11:00:00', N'Completed', 0),
+  (N'ST00021', N'V000012', N'S000008', '2005-07-04 14:00:00', N'Completed', 0),
+  (N'ST00021', N'V000008', N'S000002', '2005-07-05 12:00:00', N'Completed', 0),
+  (N'ST00021', N'V000009', N'S000017', '2005-07-05 14:00:00', N'Completed', 0),
+  (N'ST00021', N'V000001', N'S000005', '2005-07-05 15:30:00', N'Completed', 0),
+  (N'ST00021', N'V000007', N'S000003', '2005-07-06 14:00:00', N'Completed', 0),
+  (N'ST00022', N'V000009', N'S000005', '2005-07-07 13:00:00', N'Cancelled', 0),
+  (N'ST00022', N'V000015', N'S000013', '2005-07-08 14:00:00', N'Completed', 0),
+  (N'ST00022', N'V000018', N'S000005', '2005-07-08 16:30:00', N'Completed', 0),
+  (N'ST00022', N'V000001', N'S000001', '2005-07-09 11:30:00', N'Completed', 0),
+  (N'ST00022', N'V000017', N'S000008', '2005-07-09 14:30:00', N'Completed', 0),
+  (N'ST00022', N'V000018', N'S000017', '2005-07-09 15:30:00', N'Completed', 0),
+  (N'ST00023', N'V000018', N'S000017', '2005-07-10 13:00:00', N'Completed', 0),
+  (N'ST00023', N'V000003', N'S000012', '2005-07-10 14:30:00', N'Completed', 0),
+  (N'ST00023', N'V000018', N'S000017', '2005-07-10 16:30:00', N'Completed', 0),
+  (N'ST00023', N'V000005', N'S000003', '2005-07-11 09:30:00', N'Cancelled', 0),
+  (N'ST00023', N'V000001', N'S000005', '2005-07-11 11:00:00', N'Completed', 0),
+  (N'ST00023', N'V000008', N'S000002', '2005-07-11 12:30:00', N'Completed', 0),
+  (N'ST00023', N'V000015', N'S000007', '2005-07-12 11:00:00', N'Completed', 0),
+  (N'ST00023', N'V000018', N'S000017', '2005-07-12 15:30:00', N'Completed', 0),
+  (N'ST00024', N'V000012', N'S000002', '2005-07-13 14:00:00', N'Completed', 0),
+  (N'ST00024', N'V000018', N'S000005', '2005-07-14 08:30:00', N'Completed', 0),
+  (N'ST00024', N'V000017', N'S000008', '2005-07-14 09:30:00', N'Completed', 0),
+  (N'ST00024', N'V000001', N'S000005', '2005-07-14 15:30:00', N'Completed', 0),
+  (N'ST00024', N'V000015', N'S000007', '2005-07-15 08:00:00', N'Completed', 0),
+  (N'ST00024', N'V000006', N'S000010', '2005-07-15 10:30:00', N'Completed', 0),
+  (N'ST00024', N'V000012', N'S000008', '2005-07-15 11:30:00', N'Completed', 0),
+  (N'ST00024', N'V000007', N'S000003', '2005-07-16 12:00:00', N'Completed', 0),
+  (N'ST00025', N'V000010', N'S000018', '2005-07-16 14:00:00', N'Completed', 1),
+  (N'ST00025', N'V000018', N'S000005', '2005-07-16 16:00:00', N'Completed', 1),
+  (N'ST00024', N'V000009', N'S000017', '2005-07-17 10:30:00', N'Completed', 0),
+  (N'ST00024', N'V000017', N'S000002', '2005-07-17 15:00:00', N'Completed', 0),
+  (N'ST00024', N'V000012', N'S000008', '2005-07-18 12:30:00', N'Completed', 0),
+  (N'ST00024', N'V000003', N'S000012', '2005-07-18 14:30:00', N'Completed', 0),
+  (N'ST00026', N'V000006', N'S000010', '2005-07-18 16:00:00', N'Completed', 0),
+  (N'ST00026', N'V000012', N'S000002', '2005-07-19 10:30:00', N'Completed', 0),
+  (N'ST00027', N'V000001', N'S000015', '2005-07-19 13:30:00', N'Completed', 0),
+  (N'ST00026', N'V000010', N'S000014', '2005-07-19 14:30:00', N'Completed', 0),
+  (N'ST00027', N'V000006', N'S000017', '2005-07-19 14:30:00', N'Completed', 0),
+  (N'ST00027', N'V000014', N'S000008', '2005-07-20 11:30:00', N'Completed', 0),
+  (N'ST00027', N'V000015', N'S000007', '2005-07-20 15:00:00', N'Completed', 0),
+  (N'ST00027', N'V000002', N'S000018', '2005-07-21 14:00:00', N'Completed', 0),
+  (N'ST00027', N'V000004', N'S000007', '2005-07-21 16:30:00', N'Completed', 0),
+  (N'ST00027', N'V000018', N'S000013', '2005-07-22 09:00:00', N'Completed', 0),
+  (N'ST00027', N'V000008', N'S000002', '2005-07-22 13:00:00', N'Completed', 0),
+  (N'ST00028', N'V000018', N'S000013', '2005-07-26 16:00:00', N'Completed', 0),
+  (N'ST00028', N'V000006', N'S000001', '2005-07-27 09:00:00', N'Completed', 0),
+  (N'ST00028', N'V000013', N'S000011', '2005-07-27 13:00:00', N'Completed', 0),
+  (N'ST00028', N'V000004', N'S000007', '2005-07-27 16:30:00', N'Completed', 0),
+  (N'ST00028', N'V000012', N'S000002', '2005-07-28 11:00:00', N'Completed', 0),
+  (N'ST00028', N'V000013', N'S000011', '2005-07-28 12:30:00', N'Completed', 0),
+  (N'ST00028', N'V000012', N'S000008', '2005-07-28 15:00:00', N'Completed', 0),
+  (N'ST00028', N'V000012', N'S000008', '2005-07-29 16:30:00', N'Completed', 0),
+  (N'ST00029', N'V000010', N'S000014', '2005-08-09 13:00:00', N'Completed', 0),
+  (N'ST00029', N'V000015', N'S000001', '2005-08-09 16:00:00', N'Completed', 0),
+  (N'ST00029', N'V000018', N'S000017', '2005-08-10 11:00:00', N'Completed', 0),
+  (N'ST00029', N'V000006', N'S000015', '2005-08-10 13:00:00', N'Completed', 0),
+  (N'ST00030', N'V000018', N'S000013', '2005-08-16 13:00:00', N'Completed', 0),
+  (N'ST00030', N'V000015', N'S000001', '2005-08-16 16:30:00', N'Completed', 0),
+  (N'ST00030', N'V000015', N'S000013', '2005-08-17 11:00:00', N'Completed', 0),
+  (N'ST00030', N'V000013', N'S000011', '2005-08-17 13:00:00', N'Completed', 0),
+  (N'ST00030', N'V000005', N'S000011', '2005-08-18 15:00:00', N'Completed', 0),
+  (N'ST00031', N'V000002', N'S000018', '2005-08-18 15:30:00', N'Completed', 0),
+  (N'ST00031', N'V000011', N'S000009', '2005-08-19 09:00:00', N'Completed', 0),
+  (N'ST00031', N'V000002', N'S000003', '2005-08-20 09:30:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00031', N'V000007', N'S000016', '2005-08-20 12:30:00', N'Completed', 0),
+  (N'ST00031', N'V000006', N'S000015', '2005-08-20 15:00:00', N'Completed', 0),
+  (N'ST00032', N'V000012', N'S000002', '2005-08-26 14:30:00', N'Completed', 0),
+  (N'ST00032', N'V000009', N'S000017', '2005-08-26 16:00:00', N'Completed', 0),
+  (N'ST00032', N'V000009', N'S000007', '2005-08-27 11:30:00', N'Completed', 0),
+  (N'ST00032', N'V000005', N'S000011', '2005-08-27 15:00:00', N'Completed', 0),
+  (N'ST00032', N'V000002', N'S000018', '2005-08-28 11:30:00', N'Completed', 0),
+  (N'ST00032', N'V000003', N'S000012', '2005-08-28 12:30:00', N'Completed', 0),
+  (N'ST00032', N'V000003', N'S000008', '2005-08-29 08:00:00', N'Completed', 0),
+  (N'ST00032', N'V000012', N'S000008', '2005-08-29 16:30:00', N'Completed', 0),
+  (N'ST00032', N'V000004', N'S000007', '2005-08-30 08:30:00', N'Completed', 0),
+  (N'ST00032', N'V000017', N'S000002', '2005-08-30 15:00:00', N'Completed', 0),
+  (N'ST00032', N'V000013', N'S000011', '2005-08-30 16:30:00', N'Completed', 0),
+  (N'ST00032', N'V000011', N'S000009', '2005-08-31 09:00:00', N'Completed', 0),
+  (N'ST00032', N'V000014', N'S000004', '2005-08-31 16:30:00', N'No-show', 0),
+  (N'ST00033', N'V000005', N'S000018', '2005-09-08 16:30:00', N'Completed', 1),
+  (N'ST00034', N'V000018', N'S000013', '2005-09-11 14:00:00', N'Completed', 0),
+  (N'ST00034', N'V000016', N'S000006', '2005-09-12 12:00:00', N'Completed', 0),
+  (N'ST00034', N'V000018', N'S000017', '2005-09-13 08:00:00', N'Completed', 0),
+  (N'ST00034', N'V000002', N'S000011', '2005-09-13 14:30:00', N'Completed', 0),
+  (N'ST00034', N'V000003', N'S000002', '2005-09-14 09:00:00', N'Completed', 0),
+  (N'ST00034', N'V000008', N'S000014', '2005-09-14 14:30:00', N'Completed', 0),
+  (N'ST00034', N'V000014', N'S000004', '2005-09-15 08:00:00', N'Completed', 0),
+  (N'ST00034', N'V000006', N'S000015', '2005-09-15 12:00:00', N'Completed', 0),
+  (N'ST00035', N'V000009', N'S000013', '2005-09-15 13:00:00', N'Completed', 1),
+  (N'ST00034', N'V000015', N'S000007', '2005-09-15 14:00:00', N'Completed', 0),
+  (N'ST00035', N'V000009', N'S000013', '2005-09-15 14:30:00', N'Completed', 1),
+  (N'ST00036', N'V000006', N'S000001', '2005-09-15 15:00:00', N'Completed', 0),
+  (N'ST00035', N'V000010', N'S000018', '2005-09-15 16:30:00', N'Completed', 1),
+  (N'ST00036', N'V000009', N'S000017', '2005-09-15 16:30:00', N'Completed', 0),
+  (N'ST00034', N'V000015', N'S000001', '2005-09-16 09:30:00', N'Completed', 0),
+  (N'ST00035', N'V000009', N'S000007', '2005-09-16 11:00:00', N'Completed', 1),
+  (N'ST00034', N'V000006', N'S000001', '2005-09-16 11:30:00', N'Cancelled', 0),
+  (N'ST00034', N'V000018', N'S000005', '2005-09-16 12:30:00', N'Completed', 0),
+  (N'ST00034', N'V000016', N'S000006', '2005-09-17 10:30:00', N'Completed', 0),
+  (N'ST00034', N'V000008', N'S000014', '2005-09-17 16:00:00', N'Completed', 0),
+  (N'ST00037', N'V000003', N'S000002', '2005-09-24 14:00:00', N'Completed', 1),
+  (N'ST00037', N'V000012', N'S000008', '2005-09-24 15:30:00', N'Completed', 1),
+  (N'ST00038', N'V000006', N'S000015', '2005-09-26 13:30:00', N'Completed', 1),
+  (N'ST00038', N'V000013', N'S000006', '2005-09-26 14:30:00', N'Completed', 1),
+  (N'ST00038', N'V000018', N'S000005', '2005-09-26 16:00:00', N'Completed', 1),
+  (N'ST00039', N'V000012', N'S000002', '2005-10-01 13:30:00', N'Completed', 0),
+  (N'ST00039', N'V000014', N'S000008', '2005-10-01 15:00:00', N'Completed', 0),
+  (N'ST00039', N'V000005', N'S000018', '2005-10-02 10:00:00', N'Completed', 0),
+  (N'ST00039', N'V000013', N'S000011', '2005-10-03 14:00:00', N'Completed', 0),
+  (N'ST00039', N'V000014', N'S000004', '2005-10-03 15:30:00', N'Completed', 0),
+  (N'ST00039', N'V000008', N'S000002', '2005-10-04 09:30:00', N'Completed', 0),
+  (N'ST00039', N'V000010', N'S000006', '2005-10-04 11:00:00', N'Completed', 0),
+  (N'ST00040', N'V000015', N'S000007', '2005-10-04 13:00:00', N'Completed', 0),
+  (N'ST00040', N'V000016', N'S000006', '2005-10-04 14:30:00', N'Cancelled', 0),
+  (N'ST00040', N'V000012', N'S000002', '2005-10-05 10:00:00', N'Completed', 0),
+  (N'ST00040', N'V000015', N'S000013', '2005-10-06 09:30:00', N'Completed', 0),
+  (N'ST00040', N'V000013', N'S000006', '2005-10-06 11:00:00', N'Completed', 0),
+  (N'ST00040', N'V000006', N'S000017', '2005-10-07 08:30:00', N'Completed', 0),
+  (N'ST00040', N'V000002', N'S000018', '2005-10-07 12:30:00', N'Completed', 0),
+  (N'ST00040', N'V000002', N'S000011', '2005-10-07 15:00:00', N'Completed', 0),
+  (N'ST00040', N'V000012', N'S000002', '2005-10-08 09:30:00', N'Completed', 0),
+  (N'ST00040', N'V000004', N'S000010', '2005-10-08 10:30:00', N'Completed', 0),
+  (N'ST00040', N'V000008', N'S000002', '2005-10-08 12:00:00', N'No-show', 0),
+  (N'ST00041', N'V000006', N'S000010', '2005-10-23 13:00:00', N'Completed', 0),
+  (N'ST00041', N'V000012', N'S000002', '2005-10-23 14:00:00', N'Completed', 0),
+  (N'ST00041', N'V000008', N'S000014', '2005-10-23 16:00:00', N'Completed', 0),
+  (N'ST00041', N'V000013', N'S000006', '2005-10-24 09:30:00', N'Completed', 0),
+  (N'ST00041', N'V000009', N'S000007', '2005-10-24 16:00:00', N'Completed', 0),
+  (N'ST00041', N'V000009', N'S000007', '2005-10-25 16:00:00', N'Completed', 0),
+  (N'ST00041', N'V000015', N'S000001', '2005-10-26 09:00:00', N'Completed', 0),
+  (N'ST00041', N'V000003', N'S000002', '2005-10-26 10:30:00', N'Completed', 0),
+  (N'ST00042', N'V000018', N'S000017', '2005-11-04 14:00:00', N'Completed', 1),
+  (N'ST00042', N'V000001', N'S000005', '2005-11-04 16:30:00', N'Completed', 1),
+  (N'ST00042', N'V000001', N'S000005', '2005-11-05 11:00:00', N'Completed', 1),
+  (N'ST00042', N'V000007', N'S000016', '2005-11-06 13:30:00', N'Completed', 1),
+  (N'ST00042', N'V000010', N'S000018', '2005-11-06 16:30:00', N'Completed', 1),
+  (N'ST00042', N'V000011', N'S000009', '2005-11-07 08:00:00', N'Completed', 1),
+  (N'ST00042', N'V000009', N'S000005', '2005-11-07 14:30:00', N'Completed', 1),
+  (N'ST00042', N'V000007', N'S000009', '2005-11-08 11:30:00', N'Completed', 1),
+  (N'ST00042', N'V000010', N'S000006', '2005-11-08 16:30:00', N'Completed', 1),
+  (N'ST00043', N'V000014', N'S000008', '2005-11-09 13:30:00', N'Completed', 0),
+  (N'ST00043', N'V000015', N'S000007', '2005-11-09 16:30:00', N'Completed', 0),
+  (N'ST00043', N'V000009', N'S000013', '2005-11-10 10:00:00', N'Completed', 0),
+  (N'ST00043', N'V000014', N'S000004', '2005-11-10 13:00:00', N'Completed', 0),
+  (N'ST00045', N'V000007', N'S000016', '2005-11-10 13:00:00', N'Completed', 0),
+  (N'ST00044', N'V000018', N'S000017', '2005-11-10 13:30:00', N'Completed', 0),
+  (N'ST00044', N'V000005', N'S000011', '2005-11-10 14:30:00', N'Completed', 0),
+  (N'ST00046', N'V000009', N'S000007', '2005-11-10 14:30:00', N'Completed', 0),
+  (N'ST00045', N'V000018', N'S000013', '2005-11-10 15:30:00', N'Completed', 0),
+  (N'ST00044', N'V000010', N'S000006', '2005-11-10 16:30:00', N'Completed', 0),
+  (N'ST00045', N'V000007', N'S000016', '2005-11-10 16:30:00', N'Completed', 0),
+  (N'ST00046', N'V000002', N'S000011', '2005-11-10 16:30:00', N'Completed', 0),
+  (N'ST00044', N'V000018', N'S000013', '2005-11-11 08:30:00', N'Completed', 0),
+  (N'ST00044', N'V000002', N'S000003', '2005-11-11 11:00:00', N'Completed', 0),
+  (N'ST00043', N'V000006', N'S000001', '2005-11-11 11:30:00', N'Completed', 0),
+  (N'ST00045', N'V000006', N'S000001', '2005-11-11 12:00:00', N'Completed', 0),
+  (N'ST00043', N'V000002', N'S000018', '2005-11-12 09:00:00', N'Completed', 0),
+  (N'ST00043', N'V000011', N'S000004', '2005-11-12 15:00:00', N'Completed', 0),
+  (N'ST00045', N'V000018', N'S000013', '2005-11-12 15:00:00', N'Completed', 0),
+  (N'ST00043', N'V000011', N'S000012', '2005-11-13 09:30:00', N'Completed', 0),
+  (N'ST00045', N'V000010', N'S000006', '2005-11-13 09:30:00', N'Completed', 0),
+  (N'ST00045', N'V000008', N'S000014', '2005-11-13 15:00:00', N'Completed', 0),
+  (N'ST00045', N'V000017', N'S000008', '2005-11-13 16:00:00', N'Completed', 0),
+  (N'ST00043', N'V000004', N'S000010', '2005-11-14 10:30:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00045', N'V000009', N'S000013', '2005-11-14 11:30:00', N'Completed', 0),
+  (N'ST00047', N'V000015', N'S000001', '2005-11-14 13:30:00', N'Completed', 0),
+  (N'ST00043', N'V000005', N'S000003', '2005-11-14 14:30:00', N'Completed', 0),
+  (N'ST00047', N'V000015', N'S000001', '2005-11-14 16:00:00', N'Completed', 0),
+  (N'ST00045', N'V000003', N'S000012', '2005-11-14 16:30:00', N'Completed', 0),
+  (N'ST00043', N'V000012', N'S000002', '2005-11-15 08:30:00', N'Completed', 0),
+  (N'ST00043', N'V000005', N'S000003', '2005-11-15 09:30:00', N'Completed', 0),
+  (N'ST00045', N'V000001', N'S000010', '2005-11-15 12:30:00', N'Completed', 0),
+  (N'ST00045', N'V000001', N'S000005', '2005-11-16 11:30:00', N'Completed', 0),
+  (N'ST00045', N'V000004', N'S000010', '2005-11-16 14:30:00', N'Completed', 0),
+  (N'ST00045', N'V000017', N'S000008', '2005-11-16 15:30:00', N'Completed', 0),
+  (N'ST00048', N'V000002', N'S000011', '2005-11-19 13:00:00', N'Cancelled', 0),
+  (N'ST00048', N'V000012', N'S000002', '2005-11-19 14:30:00', N'Completed', 0),
+  (N'ST00048', N'V000001', N'S000001', '2005-11-20 10:30:00', N'Completed', 0),
+  (N'ST00048', N'V000018', N'S000017', '2005-11-20 15:30:00', N'Completed', 0),
+  (N'ST00048', N'V000008', N'S000002', '2005-11-21 09:30:00', N'Completed', 0),
+  (N'ST00048', N'V000003', N'S000008', '2005-11-21 13:00:00', N'Completed', 0),
+  (N'ST00048', N'V000002', N'S000003', '2005-11-21 15:00:00', N'Completed', 0),
+  (N'ST00048', N'V000014', N'S000004', '2005-11-22 14:30:00', N'Completed', 0),
+  (N'ST00049', N'V000007', N'S000009', '2005-11-22 14:30:00', N'Completed', 0),
+  (N'ST00049', N'V000002', N'S000018', '2005-11-22 15:00:00', N'Completed', 0),
+  (N'ST00049', N'V000009', N'S000005', '2005-11-23 12:00:00', N'Completed', 0),
+  (N'ST00048', N'V000017', N'S000008', '2005-11-23 13:30:00', N'Completed', 0),
+  (N'ST00049', N'V000012', N'S000008', '2005-11-23 15:00:00', N'Completed', 0),
+  (N'ST00048', N'V000007', N'S000016', '2005-11-24 10:30:00', N'Completed', 0),
+  (N'ST00049', N'V000008', N'S000002', '2005-11-24 12:30:00', N'Completed', 0),
+  (N'ST00050', N'V000017', N'S000008', '2005-11-24 13:00:00', N'Completed', 0),
+  (N'ST00050', N'V000001', N'S000005', '2005-11-24 15:30:00', N'Completed', 0),
+  (N'ST00049', N'V000007', N'S000003', '2005-11-24 16:00:00', N'Completed', 0),
+  (N'ST00048', N'V000005', N'S000011', '2005-11-24 16:30:00', N'Completed', 0),
+  (N'ST00049', N'V000004', N'S000010', '2005-11-25 09:00:00', N'Completed', 0),
+  (N'ST00048', N'V000012', N'S000008', '2005-11-25 10:00:00', N'Completed', 0),
+  (N'ST00050', N'V000015', N'S000013', '2005-11-25 12:00:00', N'Completed', 0),
+  (N'ST00050', N'V000018', N'S000017', '2005-11-25 15:00:00', N'Completed', 0),
+  (N'ST00049', N'V000004', N'S000007', '2005-11-26 08:30:00', N'Completed', 0),
+  (N'ST00050', N'V000005', N'S000018', '2005-11-26 10:00:00', N'Completed', 0),
+  (N'ST00049', N'V000017', N'S000002', '2005-11-26 12:30:00', N'Completed', 0),
+  (N'ST00049', N'V000018', N'S000013', '2005-11-27 10:30:00', N'Completed', 0),
+  (N'ST00050', N'V000012', N'S000002', '2005-11-27 10:30:00', N'Completed', 0),
+  (N'ST00049', N'V000001', N'S000001', '2005-11-27 12:30:00', N'Completed', 0),
+  (N'ST00049', N'V000014', N'S000008', '2005-11-27 14:00:00', N'Completed', 0),
+  (N'ST00050', N'V000005', N'S000018', '2005-11-27 16:30:00', N'Completed', 0),
+  (N'ST00050', N'V000015', N'S000001', '2005-11-28 10:30:00', N'Completed', 0),
+  (N'ST00049', N'V000007', N'S000016', '2005-11-28 15:00:00', N'Completed', 0),
+  (N'ST00050', N'V000013', N'S000006', '2005-11-28 16:00:00', N'Completed', 0),
+  (N'ST00050', N'V000006', N'S000010', '2005-11-29 14:30:00', N'Completed', 0),
+  (N'ST00050', N'V000014', N'S000004', '2005-11-30 12:00:00', N'Completed', 0),
+  (N'ST00050', N'V000008', N'S000002', '2005-11-30 14:30:00', N'Completed', 0),
+  (N'ST00051', N'V000001', N'S000001', '2005-12-03 13:00:00', N'Completed', 0),
+  (N'ST00051', N'V000013', N'S000011', '2005-12-03 15:00:00', N'Completed', 0),
+  (N'ST00051', N'V000009', N'S000007', '2005-12-03 16:00:00', N'Completed', 0),
+  (N'ST00052', N'V000011', N'S000004', '2005-12-13 14:30:00', N'Completed', 0),
+  (N'ST00052', N'V000001', N'S000005', '2005-12-13 16:00:00', N'Completed', 0),
+  (N'ST00052', N'V000003', N'S000008', '2005-12-14 08:30:00', N'Completed', 0),
+  (N'ST00052', N'V000016', N'S000016', '2005-12-14 13:30:00', N'No-show', 0),
+  (N'ST00052', N'V000015', N'S000013', '2005-12-14 16:00:00', N'Completed', 0),
+  (N'ST00052', N'V000008', N'S000014', '2005-12-15 08:00:00', N'Completed', 0),
+  (N'ST00053', N'V000006', N'S000001', '2005-12-15 13:30:00', N'Completed', 0),
+  (N'ST00053', N'V000017', N'S000002', '2005-12-15 15:00:00', N'Completed', 0),
+  (N'ST00053', N'V000001', N'S000015', '2005-12-15 16:00:00', N'Completed', 0),
+  (N'ST00052', N'V000015', N'S000001', '2005-12-16 10:00:00', N'Completed', 0),
+  (N'ST00054', N'V000013', N'S000011', '2005-12-16 13:30:00', N'No-show', 0),
+  (N'ST00054', N'V000009', N'S000013', '2005-12-16 16:00:00', N'Completed', 0),
+  (N'ST00054', N'V000012', N'S000008', '2005-12-17 08:00:00', N'Completed', 0),
+  (N'ST00052', N'V000014', N'S000004', '2005-12-17 08:30:00', N'Completed', 0),
+  (N'ST00054', N'V000018', N'S000005', '2005-12-17 10:00:00', N'Completed', 0),
+  (N'ST00054', N'V000013', N'S000011', '2005-12-18 08:00:00', N'Completed', 0),
+  (N'ST00052', N'V000014', N'S000008', '2005-12-18 11:30:00', N'Completed', 0),
+  (N'ST00055', N'V000012', N'S000002', '2005-12-18 13:00:00', N'Cancelled', 0),
+  (N'ST00054', N'V000014', N'S000004', '2005-12-18 13:30:00', N'Cancelled', 0),
+  (N'ST00052', N'V000010', N'S000018', '2005-12-18 14:00:00', N'Completed', 0),
+  (N'ST00052', N'V000015', N'S000007', '2005-12-18 16:30:00', N'Completed', 0),
+  (N'ST00054', N'V000018', N'S000013', '2005-12-19 08:00:00', N'Completed', 0),
+  (N'ST00055', N'V000006', N'S000010', '2005-12-19 09:00:00', N'Completed', 0),
+  (N'ST00052', N'V000014', N'S000008', '2005-12-19 09:30:00', N'Completed', 0),
+  (N'ST00052', N'V000017', N'S000002', '2005-12-19 11:00:00', N'Completed', 0),
+  (N'ST00054', N'V000005', N'S000003', '2005-12-19 11:00:00', N'Completed', 0),
+  (N'ST00055', N'V000018', N'S000013', '2005-12-20 16:30:00', N'Completed', 0),
+  (N'ST00056', N'V000015', N'S000001', '2006-01-08 13:00:00', N'Completed', 0),
+  (N'ST00056', N'V000010', N'S000018', '2006-01-08 16:30:00', N'Completed', 0),
+  (N'ST00056', N'V000012', N'S000008', '2006-01-09 09:00:00', N'Completed', 0),
+  (N'ST00056', N'V000005', N'S000003', '2006-01-09 16:30:00', N'Completed', 0),
+  (N'ST00056', N'V000003', N'S000008', '2006-01-10 08:00:00', N'Completed', 0),
+  (N'ST00056', N'V000001', N'S000001', '2006-01-11 11:00:00', N'Completed', 0),
+  (N'ST00057', N'V000002', N'S000003', '2006-01-22 13:30:00', N'Completed', 0),
+  (N'ST00057', N'V000009', N'S000017', '2006-01-22 15:00:00', N'Completed', 0),
+  (N'ST00057', N'V000006', N'S000015', '2006-01-23 08:00:00', N'Completed', 0),
+  (N'ST00057', N'V000009', N'S000017', '2006-01-23 15:30:00', N'Completed', 0),
+  (N'ST00058', N'V000014', N'S000008', '2006-02-10 16:00:00', N'Completed', 0),
+  (N'ST00058', N'V000006', N'S000015', '2006-02-11 15:30:00', N'Completed', 0),
+  (N'ST00058', N'V000004', N'S000010', '2006-02-12 11:30:00', N'Completed', 0),
+  (N'ST00059', N'V000011', N'S000012', '2006-02-12 13:00:00', N'Completed', 0),
+  (N'ST00059', N'V000013', N'S000006', '2006-02-12 15:00:00', N'Completed', 0),
+  (N'ST00058', N'V000012', N'S000002', '2006-02-12 16:30:00', N'Completed', 0),
+  (N'ST00058', N'V000015', N'S000013', '2006-02-13 08:00:00', N'Completed', 0),
+  (N'ST00059', N'V000005', N'S000003', '2006-02-13 14:30:00', N'Completed', 0),
+  (N'ST00059', N'V000005', N'S000018', '2006-02-13 16:00:00', N'Completed', 0),
+  (N'ST00058', N'V000011', N'S000012', '2006-02-14 09:30:00', N'Completed', 0),
+  (N'ST00059', N'V000009', N'S000005', '2006-02-14 09:30:00', N'Completed', 0),
+  (N'ST00059', N'V000013', N'S000011', '2006-02-14 14:00:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00060', N'V000012', N'S000002', '2006-02-14 15:00:00', N'No-show', 0),
+  (N'ST00060', N'V000006', N'S000017', '2006-02-14 16:00:00', N'Cancelled', 0),
+  (N'ST00058', N'V000001', N'S000015', '2006-02-14 16:30:00', N'Cancelled', 0),
+  (N'ST00058', N'V000001', N'S000001', '2006-02-15 09:00:00', N'Completed', 0),
+  (N'ST00059', N'V000013', N'S000006', '2006-02-15 09:00:00', N'Completed', 0),
+  (N'ST00060', N'V000017', N'S000002', '2006-02-15 10:30:00', N'Completed', 0),
+  (N'ST00058', N'V000009', N'S000013', '2006-02-15 11:00:00', N'Completed', 0),
+  (N'ST00059', N'V000014', N'S000008', '2006-02-15 12:30:00', N'Completed', 0),
+  (N'ST00060', N'V000014', N'S000004', '2006-02-15 15:00:00', N'Completed', 0),
+  (N'ST00059', N'V000017', N'S000002', '2006-02-15 15:30:00', N'Completed', 0),
+  (N'ST00060', N'V000014', N'S000008', '2006-02-16 08:30:00', N'Completed', 0),
+  (N'ST00058', N'V000006', N'S000017', '2006-02-16 09:00:00', N'Completed', 0),
+  (N'ST00059', N'V000005', N'S000003', '2006-02-16 11:30:00', N'Completed', 0),
+  (N'ST00058', N'V000006', N'S000017', '2006-02-16 13:30:00', N'Completed', 0),
+  (N'ST00060', N'V000014', N'S000008', '2006-02-16 14:30:00', N'Completed', 0),
+  (N'ST00061', N'V000013', N'S000011', '2006-02-16 15:30:00', N'Completed', 0),
+  (N'ST00061', N'V000011', N'S000004', '2006-02-16 16:30:00', N'Completed', 0),
+  (N'ST00061', N'V000001', N'S000010', '2006-02-17 12:30:00', N'Completed', 0),
+  (N'ST00060', N'V000005', N'S000018', '2006-02-17 14:30:00', N'Completed', 0),
+  (N'ST00062', N'V000009', N'S000013', '2006-02-17 15:00:00', N'Completed', 0),
+  (N'ST00061', N'V000017', N'S000008', '2006-02-18 09:00:00', N'Completed', 0),
+  (N'ST00062', N'V000004', N'S000010', '2006-02-18 10:30:00', N'Completed', 0),
+  (N'ST00063', N'V000001', N'S000010', '2006-02-18 13:00:00', N'Completed', 0),
+  (N'ST00062', N'V000014', N'S000008', '2006-02-18 13:30:00', N'Completed', 0),
+  (N'ST00061', N'V000008', N'S000014', '2006-02-18 15:00:00', N'Completed', 0),
+  (N'ST00062', N'V000011', N'S000004', '2006-02-18 16:30:00', N'Completed', 0),
+  (N'ST00063', N'V000007', N'S000016', '2006-02-19 08:30:00', N'Completed', 0),
+  (N'ST00062', N'V000009', N'S000013', '2006-02-19 14:00:00', N'Completed', 0),
+  (N'ST00063', N'V000001', N'S000010', '2006-02-20 08:30:00', N'Completed', 0),
+  (N'ST00062', N'V000008', N'S000014', '2006-02-20 10:00:00', N'Completed', 0),
+  (N'ST00062', N'V000018', N'S000017', '2006-02-20 16:30:00', N'Cancelled', 0),
+  (N'ST00062', N'V000009', N'S000005', '2006-02-21 10:30:00', N'Completed', 0),
+  (N'ST00064', N'V000012', N'S000002', '2006-03-05 13:30:00', N'Completed', 0),
+  (N'ST00064', N'V000004', N'S000010', '2006-03-05 14:30:00', N'Completed', 0),
+  (N'ST00064', N'V000001', N'S000005', '2006-03-05 16:30:00', N'Completed', 0),
+  (N'ST00064', N'V000005', N'S000011', '2006-03-06 13:00:00', N'Cancelled', 0),
+  (N'ST00064', N'V000014', N'S000004', '2006-03-07 08:30:00', N'Cancelled', 0),
+  (N'ST00064', N'V000012', N'S000008', '2006-03-07 12:00:00', N'Completed', 0),
+  (N'ST00064', N'V000016', N'S000014', '2006-03-08 08:00:00', N'Completed', 0),
+  (N'ST00064', N'V000001', N'S000015', '2006-03-08 11:00:00', N'Completed', 0),
+  (N'ST00064', N'V000016', N'S000006', '2006-03-08 12:30:00', N'Completed', 0),
+  (N'ST00064', N'V000001', N'S000001', '2006-03-09 08:00:00', N'Completed', 0),
+  (N'ST00064', N'V000005', N'S000018', '2006-03-09 13:00:00', N'Completed', 0),
+  (N'ST00065', N'V000006', N'S000017', '2006-03-09 14:00:00', N'Completed', 1),
+  (N'ST00065', N'V000016', N'S000016', '2006-03-09 15:30:00', N'Completed', 1),
+  (N'ST00064', N'V000006', N'S000015', '2006-03-10 09:00:00', N'Completed', 0),
+  (N'ST00064', N'V000016', N'S000006', '2006-03-10 11:00:00', N'Completed', 0),
+  (N'ST00065', N'V000018', N'S000005', '2006-03-10 11:30:00', N'Completed', 1),
+  (N'ST00065', N'V000010', N'S000006', '2006-03-10 16:00:00', N'Completed', 1),
+  (N'ST00065', N'V000016', N'S000006', '2006-03-11 08:30:00', N'Completed', 1),
+  (N'ST00064', N'V000009', N'S000017', '2006-03-11 09:30:00', N'Completed', 0),
+  (N'ST00065', N'V000017', N'S000008', '2006-03-12 15:00:00', N'Completed', 1),
+  (N'ST00065', N'V000002', N'S000018', '2006-03-13 12:30:00', N'Completed', 1),
+  (N'ST00065', N'V000016', N'S000006', '2006-03-13 14:00:00', N'Cancelled', 1),
+  (N'ST00065', N'V000005', N'S000018', '2006-03-14 09:30:00', N'Completed', 1),
+  (N'ST00065', N'V000001', N'S000010', '2006-03-14 14:00:00', N'Completed', 1),
+  (N'ST00067', N'V000006', N'S000017', '2006-03-14 14:00:00', N'Completed', 1),
+  (N'ST00066', N'V000008', N'S000002', '2006-03-14 15:00:00', N'Completed', 0),
+  (N'ST00067', N'V000015', N'S000001', '2006-03-14 16:00:00', N'Completed', 1),
+  (N'ST00066', N'V000009', N'S000005', '2006-03-14 16:30:00', N'Completed', 0),
+  (N'ST00066', N'V000018', N'S000013', '2006-03-15 11:00:00', N'Completed', 0),
+  (N'ST00067', N'V000001', N'S000010', '2006-03-15 13:00:00', N'Completed', 1),
+  (N'ST00067', N'V000004', N'S000010', '2006-03-15 14:30:00', N'Cancelled', 1),
+  (N'ST00066', N'V000015', N'S000013', '2006-03-16 10:00:00', N'Completed', 0),
+  (N'ST00067', N'V000005', N'S000018', '2006-03-16 11:00:00', N'Completed', 1),
+  (N'ST00066', N'V000004', N'S000010', '2006-03-16 12:00:00', N'Completed', 0),
+  (N'ST00066', N'V000008', N'S000002', '2006-03-17 09:30:00', N'Completed', 0),
+  (N'ST00066', N'V000009', N'S000007', '2006-03-17 12:00:00', N'Completed', 0),
+  (N'ST00067', N'V000005', N'S000003', '2006-03-17 13:30:00', N'Completed', 1),
+  (N'ST00066', N'V000017', N'S000008', '2006-03-18 11:30:00', N'No-show', 0),
+  (N'ST00066', N'V000004', N'S000007', '2006-03-18 14:30:00', N'Completed', 0),
+  (N'ST00066', N'V000001', N'S000010', '2006-03-18 16:30:00', N'Completed', 0),
+  (N'ST00068', N'V000015', N'S000007', '2006-04-06 13:00:00', N'Completed', 1),
+  (N'ST00068', N'V000015', N'S000001', '2006-04-06 14:30:00', N'Completed', 1),
+  (N'ST00068', N'V000013', N'S000006', '2006-04-06 15:30:00', N'Completed', 1),
+  (N'ST00069', N'V000009', N'S000017', '2006-04-14 13:00:00', N'Completed', 0),
+  (N'ST00069', N'V000003', N'S000012', '2006-04-15 12:00:00', N'Completed', 0),
+  (N'ST00070', N'V000015', N'S000013', '2006-04-15 13:00:00', N'Completed', 0),
+  (N'ST00070', N'V000009', N'S000005', '2006-04-15 14:30:00', N'Completed', 0),
+  (N'ST00069', N'V000018', N'S000005', '2006-04-15 15:30:00', N'Completed', 0),
+  (N'ST00070', N'V000005', N'S000011', '2006-04-15 16:00:00', N'Completed', 0),
+  (N'ST00069', N'V000008', N'S000014', '2006-04-16 08:30:00', N'Completed', 0),
+  (N'ST00069', N'V000018', N'S000005', '2006-04-16 14:00:00', N'Completed', 0),
+  (N'ST00069', N'V000009', N'S000017', '2006-04-17 13:00:00', N'Completed', 0),
+  (N'ST00071', N'V000004', N'S000007', '2006-04-17 14:00:00', N'Completed', 1),
+  (N'ST00071', N'V000012', N'S000002', '2006-04-17 15:30:00', N'Completed', 1),
+  (N'ST00071', N'V000006', N'S000015', '2006-04-17 16:30:00', N'Completed', 1),
+  (N'ST00071', N'V000003', N'S000012', '2006-04-18 12:30:00', N'Completed', 1),
+  (N'ST00071', N'V000005', N'S000003', '2006-04-18 16:30:00', N'Completed', 1),
+  (N'ST00071', N'V000012', N'S000002', '2006-04-19 11:30:00', N'Completed', 1),
+  (N'ST00071', N'V000017', N'S000008', '2006-04-19 15:30:00', N'Completed', 1),
+  (N'ST00071', N'V000009', N'S000005', '2006-04-19 16:30:00', N'No-show', 1),
+  (N'ST00071', N'V000013', N'S000011', '2006-04-20 09:30:00', N'Completed', 1),
+  (N'ST00071', N'V000006', N'S000001', '2006-04-20 12:00:00', N'Completed', 1),
+  (N'ST00071', N'V000008', N'S000002', '2006-04-21 08:00:00', N'Completed', 1),
+  (N'ST00071', N'V000004', N'S000007', '2006-04-21 14:00:00', N'Completed', 1),
+  (N'ST00072', N'V000008', N'S000014', '2006-04-26 13:30:00', N'Completed', 1),
+  (N'ST00072', N'V000018', N'S000017', '2006-04-26 14:30:00', N'Completed', 1),
+  (N'ST00072', N'V000010', N'S000018', '2006-04-26 16:30:00', N'Completed', 1),
+  (N'ST00072', N'V000002', N'S000003', '2006-04-27 15:00:00', N'Completed', 1);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00072', N'V000001', N'S000005', '2006-04-28 16:30:00', N'Completed', 1),
+  (N'ST00072', N'V000012', N'S000008', '2006-04-29 16:30:00', N'Completed', 1),
+  (N'ST00073', N'V000009', N'S000005', '2006-05-03 13:30:00', N'Completed', 0),
+  (N'ST00073', N'V000017', N'S000002', '2006-05-03 14:30:00', N'Completed', 0),
+  (N'ST00073', N'V000003', N'S000002', '2006-05-03 15:30:00', N'Completed', 0),
+  (N'ST00073', N'V000001', N'S000015', '2006-05-04 09:00:00', N'Completed', 0),
+  (N'ST00073', N'V000017', N'S000008', '2006-05-04 13:30:00', N'Completed', 0),
+  (N'ST00073', N'V000012', N'S000002', '2006-05-05 08:30:00', N'Completed', 0),
+  (N'ST00073', N'V000006', N'S000001', '2006-05-05 16:00:00', N'Completed', 0),
+  (N'ST00073', N'V000005', N'S000003', '2006-05-06 16:00:00', N'Completed', 0),
+  (N'ST00073', N'V000003', N'S000002', '2006-05-07 13:30:00', N'Completed', 0),
+  (N'ST00074', N'V000009', N'S000017', '2006-05-16 13:30:00', N'Completed', 0),
+  (N'ST00074', N'V000004', N'S000010', '2006-05-17 11:30:00', N'Completed', 0),
+  (N'ST00074', N'V000010', N'S000014', '2006-05-17 12:30:00', N'Completed', 0),
+  (N'ST00074', N'V000010', N'S000018', '2006-05-17 15:30:00', N'Completed', 0),
+  (N'ST00074', N'V000016', N'S000014', '2006-05-18 10:00:00', N'Completed', 0),
+  (N'ST00074', N'V000002', N'S000018', '2006-05-19 11:30:00', N'Completed', 0),
+  (N'ST00074', N'V000005', N'S000003', '2006-05-19 16:30:00', N'Completed', 0),
+  (N'ST00075', N'V000015', N'S000007', '2006-05-23 13:00:00', N'Completed', 0),
+  (N'ST00075', N'V000005', N'S000018', '2006-05-23 15:00:00', N'Completed', 0),
+  (N'ST00075', N'V000006', N'S000010', '2006-05-24 09:30:00', N'Completed', 0),
+  (N'ST00075', N'V000008', N'S000014', '2006-05-24 10:30:00', N'Cancelled', 0),
+  (N'ST00075', N'V000008', N'S000002', '2006-05-24 14:30:00', N'Completed', 0),
+  (N'ST00075', N'V000009', N'S000013', '2006-05-25 10:00:00', N'Completed', 0),
+  (N'ST00075', N'V000018', N'S000005', '2006-05-26 09:00:00', N'Completed', 0),
+  (N'ST00075', N'V000007', N'S000003', '2006-05-26 10:30:00', N'Completed', 0),
+  (N'ST00075', N'V000009', N'S000017', '2006-05-26 16:00:00', N'Cancelled', 0),
+  (N'ST00075', N'V000001', N'S000010', '2006-05-27 10:00:00', N'Completed', 0),
+  (N'ST00075', N'V000011', N'S000004', '2006-05-27 12:00:00', N'Cancelled', 0),
+  (N'ST00075', N'V000002', N'S000018', '2006-05-28 08:30:00', N'Completed', 0),
+  (N'ST00075', N'V000003', N'S000008', '2006-05-29 10:30:00', N'Completed', 0),
+  (N'ST00075', N'V000001', N'S000015', '2006-05-29 14:30:00', N'Completed', 0),
+  (N'ST00076', N'V000001', N'S000015', '2006-06-04 13:30:00', N'Completed', 0),
+  (N'ST00076', N'V000001', N'S000005', '2006-06-04 15:30:00', N'Completed', 0),
+  (N'ST00076', N'V000015', N'S000007', '2006-06-05 10:30:00', N'Completed', 0),
+  (N'ST00076', N'V000018', N'S000005', '2006-06-05 13:30:00', N'Completed', 0),
+  (N'ST00076', N'V000006', N'S000010', '2006-06-05 15:00:00', N'Completed', 0),
+  (N'ST00076', N'V000015', N'S000007', '2006-06-06 11:00:00', N'Completed', 0),
+  (N'ST00076', N'V000001', N'S000010', '2006-06-06 15:00:00', N'Completed', 0),
+  (N'ST00077', N'V000014', N'S000004', '2006-06-07 14:30:00', N'Completed', 0),
+  (N'ST00077', N'V000001', N'S000005', '2006-06-08 08:30:00', N'Completed', 0),
+  (N'ST00077', N'V000008', N'S000014', '2006-06-08 16:30:00', N'Completed', 0),
+  (N'ST00077', N'V000009', N'S000005', '2006-06-09 16:00:00', N'Completed', 0),
+  (N'ST00080', N'V000012', N'S000008', '2006-06-10 13:00:00', N'Completed', 0),
+  (N'ST00078', N'V000001', N'S000010', '2006-06-10 13:30:00', N'Completed', 0),
+  (N'ST00079', N'V000018', N'S000017', '2006-06-10 13:30:00', N'Completed', 0),
+  (N'ST00080', N'V000015', N'S000001', '2006-06-10 14:00:00', N'Completed', 0),
+  (N'ST00078', N'V000018', N'S000013', '2006-06-10 14:30:00', N'Completed', 0),
+  (N'ST00079', N'V000015', N'S000007', '2006-06-10 14:30:00', N'Completed', 0),
+  (N'ST00080', N'V000002', N'S000011', '2006-06-10 15:30:00', N'Completed', 0),
+  (N'ST00078', N'V000005', N'S000003', '2006-06-10 16:00:00', N'Completed', 0),
+  (N'ST00080', N'V000018', N'S000013', '2006-06-11 08:30:00', N'No-show', 0),
+  (N'ST00079', N'V000010', N'S000014', '2006-06-11 09:00:00', N'Completed', 0),
+  (N'ST00079', N'V000001', N'S000010', '2006-06-11 14:00:00', N'Cancelled', 0),
+  (N'ST00080', N'V000001', N'S000015', '2006-06-11 14:30:00', N'Completed', 0),
+  (N'ST00079', N'V000002', N'S000003', '2006-06-11 15:30:00', N'Completed', 0),
+  (N'ST00080', N'V000010', N'S000006', '2006-06-12 14:00:00', N'Completed', 0),
+  (N'ST00080', N'V000011', N'S000004', '2006-06-13 10:30:00', N'Completed', 0),
+  (N'ST00081', N'V000001', N'S000005', '2006-06-13 14:00:00', N'Completed', 0),
+  (N'ST00081', N'V000008', N'S000002', '2006-06-13 16:00:00', N'No-show', 0),
+  (N'ST00081', N'V000003', N'S000008', '2006-06-14 14:00:00', N'Completed', 0),
+  (N'ST00081', N'V000002', N'S000003', '2006-06-15 09:00:00', N'Completed', 0),
+  (N'ST00081', N'V000006', N'S000017', '2006-06-15 11:00:00', N'Completed', 0),
+  (N'ST00081', N'V000014', N'S000008', '2006-06-16 15:00:00', N'Completed', 0),
+  (N'ST00081', N'V000016', N'S000006', '2006-06-17 10:00:00', N'Completed', 0),
+  (N'ST00081', N'V000009', N'S000017', '2006-06-17 14:30:00', N'Completed', 0),
+  (N'ST00082', N'V000001', N'S000005', '2006-06-25 13:00:00', N'Completed', 0),
+  (N'ST00082', N'V000015', N'S000001', '2006-06-25 16:00:00', N'No-show', 0),
+  (N'ST00082', N'V000013', N'S000011', '2006-06-26 11:30:00', N'Completed', 0),
+  (N'ST00082', N'V000004', N'S000010', '2006-06-26 13:30:00', N'Cancelled', 0),
+  (N'ST00082', N'V000013', N'S000011', '2006-06-27 09:00:00', N'Completed', 0),
+  (N'ST00082', N'V000001', N'S000001', '2006-06-27 11:00:00', N'Completed', 0),
+  (N'ST00082', N'V000013', N'S000011', '2006-06-28 14:30:00', N'Completed', 0),
+  (N'ST00082', N'V000014', N'S000004', '2006-06-28 16:30:00', N'Cancelled', 0),
+  (N'ST00082', N'V000014', N'S000008', '2006-06-29 11:30:00', N'Completed', 0),
+  (N'ST00082', N'V000002', N'S000003', '2006-06-30 12:00:00', N'Completed', 0),
+  (N'ST00082', N'V000006', N'S000010', '2006-06-30 14:00:00', N'Completed', 0),
+  (N'ST00083', N'V000004', N'S000007', '2006-08-11 14:00:00', N'Cancelled', 0),
+  (N'ST00083', N'V000017', N'S000008', '2006-08-11 16:00:00', N'Completed', 0),
+  (N'ST00083', N'V000018', N'S000017', '2006-08-12 09:00:00', N'Cancelled', 0),
+  (N'ST00083', N'V000007', N'S000016', '2006-08-12 11:30:00', N'Completed', 0),
+  (N'ST00084', N'V000005', N'S000011', '2006-08-12 13:30:00', N'Completed', 0),
+  (N'ST00084', N'V000013', N'S000006', '2006-08-12 15:00:00', N'Completed', 0),
+  (N'ST00084', N'V000015', N'S000007', '2006-08-12 16:00:00', N'Completed', 0),
+  (N'ST00083', N'V000007', N'S000003', '2006-08-13 08:00:00', N'Completed', 0),
+  (N'ST00084', N'V000006', N'S000017', '2006-08-13 08:00:00', N'Completed', 0),
+  (N'ST00083', N'V000012', N'S000002', '2006-08-14 10:00:00', N'Completed', 0),
+  (N'ST00084', N'V000007', N'S000003', '2006-08-14 10:30:00', N'Completed', 0),
+  (N'ST00085', N'V000009', N'S000005', '2006-08-14 13:00:00', N'Completed', 0),
+  (N'ST00083', N'V000013', N'S000006', '2006-08-14 13:30:00', N'Completed', 0),
+  (N'ST00084', N'V000005', N'S000011', '2006-08-14 14:00:00', N'Completed', 0),
+  (N'ST00084', N'V000004', N'S000007', '2006-08-14 15:00:00', N'Completed', 0),
+  (N'ST00085', N'V000018', N'S000017', '2006-08-14 15:00:00', N'Completed', 0),
+  (N'ST00083', N'V000016', N'S000006', '2006-08-15 10:00:00', N'Completed', 0),
+  (N'ST00085', N'V000006', N'S000010', '2006-08-15 10:30:00', N'Completed', 0),
+  (N'ST00083', N'V000004', N'S000010', '2006-08-15 12:30:00', N'Completed', 0),
+  (N'ST00084', N'V000015', N'S000001', '2006-08-15 13:00:00', N'Completed', 0),
+  (N'ST00085', N'V000004', N'S000010', '2006-08-16 14:00:00', N'Completed', 0),
+  (N'ST00085', N'V000003', N'S000002', '2006-08-16 16:30:00', N'Completed', 0),
+  (N'ST00085', N'V000009', N'S000013', '2006-08-17 12:00:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00085', N'V000010', N'S000006', '2006-08-17 14:00:00', N'Completed', 0),
+  (N'ST00086', N'V000006', N'S000017', '2006-08-18 13:30:00', N'Completed', 0),
+  (N'ST00086', N'V000006', N'S000015', '2006-08-18 14:00:00', N'Completed', 0),
+  (N'ST00087', N'V000015', N'S000007', '2006-08-23 14:00:00', N'Completed', 0),
+  (N'ST00087', N'V000002', N'S000018', '2006-08-23 15:00:00', N'Completed', 0),
+  (N'ST00087', N'V000008', N'S000002', '2006-08-24 13:00:00', N'Completed', 0),
+  (N'ST00088', N'V000011', N'S000004', '2006-09-23 13:00:00', N'Completed', 0),
+  (N'ST00089', N'V000006', N'S000001', '2006-09-23 13:00:00', N'Completed', 0),
+  (N'ST00088', N'V000006', N'S000001', '2006-09-23 14:30:00', N'Completed', 0),
+  (N'ST00088', N'V000002', N'S000018', '2006-09-23 15:30:00', N'Completed', 0),
+  (N'ST00089', N'V000006', N'S000001', '2006-09-23 16:00:00', N'Completed', 0),
+  (N'ST00088', N'V000017', N'S000008', '2006-09-24 08:30:00', N'Completed', 0),
+  (N'ST00089', N'V000009', N'S000017', '2006-09-24 10:30:00', N'Cancelled', 0),
+  (N'ST00088', N'V000017', N'S000002', '2006-09-24 11:00:00', N'Completed', 0),
+  (N'ST00089', N'V000002', N'S000003', '2006-09-24 11:30:00', N'Completed', 0),
+  (N'ST00089', N'V000018', N'S000013', '2006-09-24 13:30:00', N'Completed', 0),
+  (N'ST00088', N'V000008', N'S000014', '2006-09-24 16:30:00', N'Completed', 0),
+  (N'ST00088', N'V000002', N'S000003', '2006-09-25 11:30:00', N'Completed', 0),
+  (N'ST00088', N'V000010', N'S000014', '2006-09-25 13:00:00', N'Completed', 0),
+  (N'ST00088', N'V000013', N'S000006', '2006-09-26 09:30:00', N'Completed', 0),
+  (N'ST00088', N'V000003', N'S000008', '2006-09-26 13:00:00', N'Completed', 0),
+  (N'ST00088', N'V000004', N'S000010', '2006-09-27 15:00:00', N'Completed', 0),
+  (N'ST00088', N'V000001', N'S000005', '2006-09-28 10:00:00', N'Completed', 0),
+  (N'ST00088', N'V000002', N'S000003', '2006-09-28 12:00:00', N'Completed', 0),
+  (N'ST00088', N'V000001', N'S000015', '2006-09-29 10:00:00', N'Completed', 0),
+  (N'ST00088', N'V000002', N'S000018', '2006-09-29 15:30:00', N'Completed', 0),
+  (N'ST00090', N'V000017', N'S000002', '2006-10-05 13:00:00', N'Completed', 0),
+  (N'ST00090', N'V000003', N'S000002', '2006-10-05 14:30:00', N'Completed', 0),
+  (N'ST00090', N'V000014', N'S000008', '2006-10-05 16:30:00', N'Completed', 0),
+  (N'ST00090', N'V000012', N'S000008', '2006-10-06 16:30:00', N'Completed', 0),
+  (N'ST00090', N'V000015', N'S000013', '2006-10-07 12:30:00', N'Completed', 0),
+  (N'ST00091', N'V000009', N'S000005', '2006-10-07 13:00:00', N'Completed', 0),
+  (N'ST00091', N'V000004', N'S000010', '2006-10-07 14:30:00', N'Completed', 0),
+  (N'ST00090', N'V000002', N'S000003', '2006-10-07 15:30:00', N'Completed', 0),
+  (N'ST00091', N'V000004', N'S000007', '2006-10-07 16:30:00', N'Completed', 0),
+  (N'ST00091', N'V000009', N'S000013', '2006-10-08 08:00:00', N'Completed', 0),
+  (N'ST00090', N'V000005', N'S000003', '2006-10-08 10:00:00', N'Completed', 0),
+  (N'ST00091', N'V000001', N'S000001', '2006-10-08 11:30:00', N'Completed', 0),
+  (N'ST00090', N'V000016', N'S000016', '2006-10-08 12:30:00', N'Completed', 0),
+  (N'ST00091', N'V000014', N'S000004', '2006-10-08 13:00:00', N'Completed', 0),
+  (N'ST00092', N'V000002', N'S000018', '2006-10-08 14:00:00', N'Completed', 0),
+  (N'ST00090', N'V000014', N'S000004', '2006-10-08 15:30:00', N'Completed', 0),
+  (N'ST00092', N'V000014', N'S000008', '2006-10-08 16:30:00', N'Completed', 0),
+  (N'ST00092', N'V000018', N'S000017', '2006-10-09 09:30:00', N'Completed', 0),
+  (N'ST00092', N'V000015', N'S000013', '2006-10-09 12:30:00', N'Completed', 0),
+  (N'ST00092', N'V000014', N'S000008', '2006-10-09 16:30:00', N'Completed', 0),
+  (N'ST00092', N'V000012', N'S000008', '2006-10-10 09:30:00', N'Completed', 0),
+  (N'ST00092', N'V000002', N'S000003', '2006-10-10 16:30:00', N'Completed', 0),
+  (N'ST00092', N'V000007', N'S000009', '2006-10-11 11:00:00', N'Completed', 0),
+  (N'ST00092', N'V000005', N'S000018', '2006-10-11 15:30:00', N'Completed', 0),
+  (N'ST00093', N'V000004', N'S000007', '2006-10-16 14:00:00', N'Completed', 0),
+  (N'ST00093', N'V000009', N'S000007', '2006-10-16 15:30:00', N'Completed', 0),
+  (N'ST00093', N'V000006', N'S000001', '2006-10-16 16:30:00', N'Completed', 0),
+  (N'ST00093', N'V000013', N'S000006', '2006-10-17 09:30:00', N'Completed', 0),
+  (N'ST00093', N'V000006', N'S000010', '2006-10-17 14:00:00', N'Completed', 0),
+  (N'ST00093', N'V000018', N'S000005', '2006-10-18 09:30:00', N'Completed', 0),
+  (N'ST00093', N'V000005', N'S000003', '2006-10-18 14:00:00', N'Completed', 0),
+  (N'ST00093', N'V000010', N'S000018', '2006-10-18 15:30:00', N'Completed', 0),
+  (N'ST00094', N'V000016', N'S000014', '2006-10-20 16:00:00', N'Completed', 1),
+  (N'ST00094', N'V000007', N'S000003', '2006-10-21 13:30:00', N'Completed', 1),
+  (N'ST00094', N'V000013', N'S000006', '2006-10-22 08:00:00', N'Completed', 1),
+  (N'ST00094', N'V000018', N'S000017', '2006-10-22 13:00:00', N'Completed', 1),
+  (N'ST00094', N'V000018', N'S000017', '2006-10-23 12:00:00', N'Completed', 1),
+  (N'ST00094', N'V000012', N'S000002', '2006-10-24 14:30:00', N'Completed', 1),
+  (N'ST00094', N'V000005', N'S000003', '2006-10-24 15:30:00', N'Completed', 1),
+  (N'ST00094', N'V000001', N'S000015', '2006-10-25 10:00:00', N'Completed', 1),
+  (N'ST00094', N'V000015', N'S000013', '2006-10-26 09:00:00', N'Completed', 1),
+  (N'ST00094', N'V000017', N'S000008', '2006-10-26 11:00:00', N'Completed', 1),
+  (N'ST00094', N'V000005', N'S000011', '2006-10-26 16:30:00', N'Completed', 1),
+  (N'ST00095', N'V000008', N'S000002', '2006-11-01 13:00:00', N'Completed', 0),
+  (N'ST00095', N'V000016', N'S000016', '2006-11-01 15:00:00', N'Completed', 0),
+  (N'ST00095', N'V000013', N'S000006', '2006-11-02 16:00:00', N'Completed', 0),
+  (N'ST00095', N'V000007', N'S000009', '2006-11-03 13:00:00', N'Completed', 0),
+  (N'ST00095', N'V000001', N'S000015', '2006-11-04 08:00:00', N'Completed', 0),
+  (N'ST00095', N'V000008', N'S000002', '2006-11-04 14:30:00', N'Completed', 0),
+  (N'ST00096', N'V000003', N'S000002', '2006-12-03 13:00:00', N'No-show', 1),
+  (N'ST00096', N'V000004', N'S000010', '2006-12-03 14:00:00', N'Completed', 1),
+  (N'ST00096', N'V000009', N'S000013', '2006-12-03 16:00:00', N'Completed', 1),
+  (N'ST00096', N'V000010', N'S000014', '2006-12-04 14:30:00', N'Completed', 1),
+  (N'ST00096', N'V000015', N'S000001', '2006-12-05 09:00:00', N'Cancelled', 1),
+  (N'ST00096', N'V000003', N'S000002', '2006-12-06 10:30:00', N'Completed', 1),
+  (N'ST00096', N'V000008', N'S000002', '2006-12-06 13:00:00', N'Completed', 1),
+  (N'ST00096', N'V000004', N'S000010', '2006-12-07 15:00:00', N'Completed', 1),
+  (N'ST00096', N'V000006', N'S000015', '2006-12-07 16:00:00', N'Completed', 1),
+  (N'ST00096', N'V000015', N'S000001', '2006-12-08 13:30:00', N'Completed', 1),
+  (N'ST00096', N'V000003', N'S000012', '2006-12-09 13:00:00', N'Completed', 1),
+  (N'ST00096', N'V000018', N'S000013', '2006-12-09 15:30:00', N'Completed', 1),
+  (N'ST00097', N'V000018', N'S000017', '2006-12-14 14:00:00', N'Completed', 0),
+  (N'ST00097', N'V000018', N'S000017', '2006-12-14 15:00:00', N'Completed', 0),
+  (N'ST00097', N'V000015', N'S000001', '2006-12-14 16:30:00', N'Completed', 0),
+  (N'ST00097', N'V000010', N'S000014', '2006-12-15 08:30:00', N'Completed', 0),
+  (N'ST00097', N'V000012', N'S000002', '2006-12-15 12:00:00', N'Completed', 0),
+  (N'ST00097', N'V000002', N'S000018', '2006-12-15 16:00:00', N'Completed', 0),
+  (N'ST00097', N'V000018', N'S000017', '2006-12-16 13:00:00', N'Completed', 0),
+  (N'ST00098', N'V000012', N'S000002', '2006-12-16 13:00:00', N'Completed', 0),
+  (N'ST00097', N'V000006', N'S000001', '2006-12-16 16:00:00', N'Completed', 0),
+  (N'ST00098', N'V000002', N'S000011', '2006-12-16 16:00:00', N'Completed', 0),
+  (N'ST00098', N'V000010', N'S000018', '2006-12-17 10:00:00', N'Completed', 0),
+  (N'ST00098', N'V000018', N'S000017', '2006-12-17 12:30:00', N'Completed', 0),
+  (N'ST00098', N'V000010', N'S000018', '2006-12-17 16:30:00', N'Completed', 0);
+INSERT INTO service.SERVICEAPPOINTMENT (StayID, ServiceID, StaffID, ScheduledDateTime, Status, MedicalAlertFlag) VALUES
+  (N'ST00099', N'V000007', N'S000003', '2006-12-23 14:00:00', N'Cancelled', 0),
+  (N'ST00099', N'V000006', N'S000017', '2006-12-23 15:30:00', N'Completed', 0),
+  (N'ST00099', N'V000014', N'S000004', '2006-12-23 16:30:00', N'Completed', 0),
+  (N'ST00099', N'V000009', N'S000005', '2006-12-24 15:30:00', N'Completed', 0),
+  (N'ST00099', N'V000006', N'S000010', '2006-12-25 11:30:00', N'Completed', 0),
+  (N'ST00099', N'V000014', N'S000008', '2006-12-25 16:30:00', N'Completed', 0),
+  (N'ST00099', N'V000006', N'S000015', '2006-12-26 12:00:00', N'Completed', 0),
+  (N'ST00099', N'V000012', N'S000002', '2006-12-26 15:00:00', N'Completed', 0),
+  (N'ST00099', N'V000012', N'S000002', '2006-12-26 16:00:00', N'Completed', 0),
+  (N'ST00099', N'V000006', N'S000010', '2006-12-27 12:00:00', N'Cancelled', 0),
+  (N'ST00099', N'V000004', N'S000010', '2006-12-27 15:00:00', N'Completed', 0);
 GO
 
 -- PRODUCTS (15 rows) --
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000001', N'Skin Cream', N'Beauty', 45.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000002', N'Herbal Tea', N'Wellness', 18.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000003', N'Yoga Mat', N'Fitness', 35.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000004', N'Wellness Book', N'Books', 25.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000005', N'Face Serum', N'Beauty', 60.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000006', N'Music CD', N'Music', 15.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000007', N'Protein Bar', N'Nutrition', 5.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000008', N'Spa Towel', N'Spa', 20.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000009', N'Vitamin Pack', N'Wellness', 30.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000010', N'Water Bottle', N'Fitness', 12.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000011', N'Body Lotion', N'Beauty', 28.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000012', N'Meditation Guide', N'Books', 22.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000013', N'Essential Oil', N'Wellness', 40.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000014', N'Gym Bag', N'Fitness', 50.00);
-INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES (N'D000015', N'Sunscreen', N'Beauty', 16.00);
+INSERT INTO products.PRODUCTS (ProductID, ProductName, Category, UnitPrice) VALUES
+  (N'D000001', N'CR Skin Cream', N'Skin Care', 45.00),
+  (N'D000002', N'Herbal Tea Set', N'Wellness', 18.00),
+  (N'D000003', N'Yoga Mat', N'Fitness', 35.00),
+  (N'D000004', N'Healthy Living Book', N'Books', 25.00),
+  (N'D000005', N'CR Face Serum', N'Skin Care', 60.00),
+  (N'D000006', N'Relaxation Music CD', N'Music', 15.00),
+  (N'D000007', N'Protein Bar Box', N'Nutrition', 22.00),
+  (N'D000008', N'Spa Robe', N'Apparel', 85.00),
+  (N'D000009', N'Vitamin Pack', N'Wellness', 30.00),
+  (N'D000010', N'Water Bottle', N'Fitness', 12.00),
+  (N'D000011', N'CR Body Lotion', N'Skin Care', 28.00),
+  (N'D000012', N'Meditation Guide', N'Books', 22.00),
+  (N'D000013', N'Essential Oil Kit', N'Wellness', 40.00),
+  (N'D000014', N'Canyon Ranch Cookbook', N'Books', 35.00),
+  (N'D000015', N'CR Sunscreen SPF 30', N'Skin Care', 16.00);
 GO
 
--- ACTIVITY (15 rows) --
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000001', N'Activity 1', '2026-08-02 09:00:00', 20, N'Room 1', N'Instructor 1', N'P000001');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000002', N'Activity 2', '2026-08-03 09:00:00', 20, N'Room 2', N'Instructor 2', N'P000002');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000003', N'Activity 3', '2026-08-04 09:00:00', 20, N'Room 3', N'Instructor 3', N'P000003');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000004', N'Activity 4', '2026-08-05 09:00:00', 20, N'Room 4', N'Instructor 4', N'P000004');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000005', N'Activity 5', '2026-08-06 09:00:00', 20, N'Room 5', N'Instructor 5', N'P000005');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000006', N'Activity 6', '2026-08-07 09:00:00', 20, N'Room 6', N'Instructor 6', N'P000001');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000007', N'Activity 7', '2026-08-08 09:00:00', 20, N'Room 7', N'Instructor 7', N'P000002');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000008', N'Activity 8', '2026-08-09 09:00:00', 20, N'Room 8', N'Instructor 8', N'P000003');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000009', N'Activity 9', '2026-08-10 09:00:00', 20, N'Room 9', N'Instructor 9', N'P000004');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000010', N'Activity 10', '2026-08-01 09:00:00', 20, N'Room 10', N'Instructor 10', N'P000005');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000011', N'Activity 11', '2026-08-02 09:00:00', 20, N'Room 11', N'Instructor 11', N'P000001');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000012', N'Activity 12', '2026-08-03 09:00:00', 20, N'Room 12', N'Instructor 12', N'P000002');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000013', N'Activity 13', '2026-08-04 09:00:00', 20, N'Room 13', N'Instructor 13', N'P000003');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000014', N'Activity 14', '2026-08-05 09:00:00', 20, N'Room 14', N'Instructor 14', N'P000004');
-INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES (N'A000015', N'Activity 15', '2026-08-06 09:00:00', 20, N'Room 15', N'Instructor 15', N'P000005');
+-- ACTIVITY (30 rows) --
+INSERT INTO activity.ACTIVITY (ActivityID, Title, ScheduledDateTime, MaxCapacity, Location, Instructor, PropertyID) VALUES
+  (N'A000001', N'Sleep Science Talk', '2006-11-03 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000001'),
+  (N'A000002', N'Mindful Eating Talk', '2006-03-10 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000001'),
+  (N'A000003', N'Mindful Eating Talk', '2005-06-17 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000002'),
+  (N'A000004', N'Healthy Cooking Demo', '2005-01-03 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000005', N'Healthy Cooking Demo', '2006-03-09 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000002'),
+  (N'A000006', N'Tai Chi at Dawn', '2006-02-20 06:30:00', 15, N'Desert Garden', N'Priya Nair', N'P000001'),
+  (N'A000007', N'Stress Less Lecture', '2006-02-18 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000001'),
+  (N'A000008', N'Tai Chi at Dawn', '2006-10-08 06:30:00', 15, N'Desert Garden', N'Priya Nair', N'P000001'),
+  (N'A000009', N'Sleep Science Talk', '2006-02-19 19:00:00', 40, N'Lecture Hall', N'Ben Carter', N'P000001'),
+  (N'A000010', N'Desert Sunrise Hike', '2006-02-16 06:30:00', 15, N'Main Trailhead', N'Noah Kim', N'P000001'),
+  (N'A000011', N'Desert Sunrise Hike', '2006-06-12 06:30:00', 15, N'Main Trailhead', N'Noah Kim', N'P000001'),
+  (N'A000012', N'Mindful Eating Talk', '2006-06-16 19:00:00', 40, N'Lecture Hall', N'Maya Patel', N'P000002'),
+  (N'A000013', N'Desert Sunrise Hike', '2005-12-19 06:30:00', 15, N'Main Trailhead', N'Carlos Reyes', N'P000001'),
+  (N'A000014', N'Stress Less Lecture', '2005-08-19 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000002'),
+  (N'A000015', N'Healthy Cooking Demo', '2006-12-08 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000002'),
+  (N'A000016', N'Mindful Eating Talk', '2005-01-23 19:00:00', 40, N'Lecture Hall', N'Maya Patel', N'P000001'),
+  (N'A000017', N'Healthy Cooking Demo', '2005-11-12 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000018', N'Healthy Cooking Demo', '2005-11-24 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000002'),
+  (N'A000019', N'Stress Less Lecture', '2006-03-16 19:00:00', 40, N'Lecture Hall', N'Ben Carter', N'P000001'),
+  (N'A000020', N'Healthy Cooking Demo', '2006-06-27 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000002'),
+  (N'A000021', N'Healthy Cooking Demo', '2005-11-24 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000022', N'Healthy Cooking Demo', '2005-04-16 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000023', N'Healthy Cooking Demo', '2005-04-23 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000024', N'Mindful Eating Talk', '2005-07-27 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000002'),
+  (N'A000025', N'Berkshire Trail Walk', '2006-10-09 06:30:00', 15, N'North Trailhead', N'Noah Kim', N'P000002'),
+  (N'A000026', N'Tai Chi at Dawn', '2006-08-14 06:30:00', 15, N'Desert Garden', N'Priya Nair', N'P000001'),
+  (N'A000027', N'Sleep Science Talk', '2006-05-05 19:00:00', 40, N'Lecture Hall', N'Maya Patel', N'P000001'),
+  (N'A000028', N'Mindful Eating Talk', '2006-05-17 19:00:00', 40, N'Lecture Hall', N'Ben Carter', N'P000001'),
+  (N'A000029', N'Healthy Cooking Demo', '2006-04-28 19:00:00', 40, N'Demo Kitchen', N'Tom Walsh', N'P000001'),
+  (N'A000030', N'Stress Less Lecture', '2005-11-05 19:00:00', 40, N'Lecture Hall', N'Lucas Meyer', N'P000001');
 GO
 
--- ACTIVITYATTENDANCE (18 rows) --
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000001', N'G000001', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000002', N'G000002', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000003', N'G000003', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000004', N'G000004', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000005', N'G000005', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000006', N'G000006', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000007', N'G000007', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000008', N'G000008', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000009', N'G000009', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000010', N'G000010', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000011', N'G000011', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000012', N'G000012', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000013', N'G000013', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000014', N'G000014', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000015', N'G000015', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000001', N'G000016', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000002', N'G000017', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
-INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES (N'A000003', N'G000018', N'Attended', '2026-08-02 09:00:00', '2026-08-02 10:00:00');
+-- ACTIVITYATTENDANCE (38 rows) --
+INSERT INTO activity.ACTIVITYATTENDANCE (ActivityID, GuestID, AttendanceStatus, CheckInTime, CheckOutTime) VALUES
+  (N'A000001', N'G000004', N'Attended', '2006-11-03 19:00:00', '2006-11-03 20:00:00'),
+  (N'A000002', N'G000011', N'Attended', '2006-03-10 19:00:00', '2006-03-10 20:00:00'),
+  (N'A000003', N'G000032', N'Attended', '2005-06-17 19:00:00', '2005-06-17 20:00:00'),
+  (N'A000004', N'G000037', N'No-show', NULL, NULL),
+  (N'A000005', N'G000031', N'No-show', NULL, NULL),
+  (N'A000006', N'G000037', N'Attended', '2006-02-20 06:30:00', '2006-02-20 07:30:00'),
+  (N'A000006', N'G000034', N'Attended', '2006-02-20 06:30:00', '2006-02-20 07:30:00'),
+  (N'A000007', N'G000042', N'Attended', '2006-02-18 19:00:00', '2006-02-18 20:00:00'),
+  (N'A000007', N'G000034', N'Attended', '2006-02-18 19:00:00', '2006-02-18 20:00:00'),
+  (N'A000008', N'G000003', N'Attended', '2006-10-08 06:30:00', '2006-10-08 07:30:00'),
+  (N'A000009', N'G000037', N'Attended', '2006-02-19 19:00:00', '2006-02-19 20:00:00'),
+  (N'A000009', N'G000034', N'Attended', '2006-02-19 19:00:00', '2006-02-19 20:00:00'),
+  (N'A000010', N'G000016', N'Attended', '2006-02-16 06:30:00', '2006-02-16 07:30:00'),
+  (N'A000010', N'G000014', N'Attended', '2006-02-16 06:30:00', '2006-02-16 07:30:00'),
+  (N'A000010', N'G000042', N'Attended', '2006-02-16 06:30:00', '2006-02-16 07:30:00'),
+  (N'A000011', N'G000045', N'Attended', '2006-06-12 06:30:00', '2006-06-12 07:30:00'),
+  (N'A000012', N'G000010', N'Attended', '2006-06-16 19:00:00', '2006-06-16 20:00:00'),
+  (N'A000013', N'G000034', N'Attended', '2005-12-19 06:30:00', '2005-12-19 07:30:00'),
+  (N'A000013', N'G000011', N'Attended', '2005-12-19 06:30:00', '2005-12-19 07:30:00'),
+  (N'A000014', N'G000024', N'Attended', '2005-08-19 19:00:00', '2005-08-19 20:00:00'),
+  (N'A000015', N'G000031', N'Attended', '2006-12-08 19:00:00', '2006-12-08 20:00:00'),
+  (N'A000016', N'G000002', N'Attended', '2005-01-23 19:00:00', '2005-01-23 20:00:00'),
+  (N'A000016', N'G000019', N'Attended', '2005-01-23 19:00:00', '2005-01-23 20:00:00'),
+  (N'A000017', N'G000011', N'Attended', '2005-11-12 19:00:00', '2005-11-12 20:00:00'),
+  (N'A000018', N'G000027', N'Attended', '2005-11-24 19:00:00', '2005-11-24 20:00:00'),
+  (N'A000019', N'G000029', N'Attended', '2006-03-16 19:00:00', '2006-03-16 20:00:00'),
+  (N'A000020', N'G000015', N'No-show', NULL, NULL),
+  (N'A000021', N'G000006', N'Attended', '2005-11-24 19:00:00', '2005-11-24 20:00:00'),
+  (N'A000022', N'G000037', N'Attended', '2005-04-16 19:00:00', '2005-04-16 20:00:00'),
+  (N'A000023', N'G000048', N'Attended', '2005-04-23 19:00:00', '2005-04-23 20:00:00'),
+  (N'A000024', N'G000035', N'Attended', '2005-07-27 19:00:00', '2005-07-27 20:00:00'),
+  (N'A000025', N'G000027', N'Attended', '2006-10-09 06:30:00', '2006-10-09 07:30:00'),
+  (N'A000026', N'G000029', N'Attended', '2006-08-14 06:30:00', '2006-08-14 07:30:00'),
+  (N'A000026', N'G000011', N'Attended', '2006-08-14 06:30:00', '2006-08-14 07:30:00'),
+  (N'A000027', N'G000001', N'Attended', '2006-05-05 19:00:00', '2006-05-05 20:00:00'),
+  (N'A000028', N'G000048', N'Attended', '2006-05-17 19:00:00', '2006-05-17 20:00:00'),
+  (N'A000029', N'G000042', N'Attended', '2006-04-28 19:00:00', '2006-04-28 20:00:00'),
+  (N'A000030', N'G000009', N'Attended', '2005-11-05 19:00:00', '2005-11-05 20:00:00');
 GO
 
--- GUESTFOLIO (18 rows) --
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000001', 500.00, '2026-06-09', N'Credit Card', N'Charge', N'ST00001', N'D000001');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000002', 525.00, '2026-06-13', N'Credit Card', N'Charge', N'ST00002', N'D000002');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000003', 550.00, '2026-06-17', N'Credit Card', N'Charge', N'ST00003', N'D000003');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000004', 575.00, '2026-06-21', N'Credit Card', N'Charge', N'ST00004', N'D000004');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000005', 600.00, '2026-06-25', N'Credit Card', N'Charge', N'ST00005', N'D000005');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000006', 625.00, '2026-06-29', N'Credit Card', N'Charge', N'ST00006', N'D000006');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000007', 650.00, '2026-07-03', N'Credit Card', N'Charge', N'ST00007', N'D000007');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000008', 675.00, '2026-07-07', N'Credit Card', N'Charge', N'ST00008', N'D000008');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000009', 700.00, '2026-07-11', N'Credit Card', N'Charge', N'ST00009', N'D000009');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000010', 725.00, '2026-07-15', N'Credit Card', N'Charge', N'ST00010', N'D000010');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000011', 750.00, '2026-07-19', N'Credit Card', N'Charge', N'ST00011', N'D000011');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000012', 775.00, '2026-07-23', N'Credit Card', N'Charge', N'ST00012', N'D000012');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000013', 800.00, '2026-07-27', N'Credit Card', N'Charge', N'ST00013', N'D000013');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000014', 825.00, '2026-07-31', N'Credit Card', N'Charge', N'ST00014', N'D000014');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000015', 850.00, '2026-08-04', N'Credit Card', N'Charge', N'ST00015', N'D000015');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000016', 875.00, '2026-08-08', N'Credit Card', N'Charge', N'ST00016', N'D000001');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000017', 900.00, '2026-08-12', N'Credit Card', N'Charge', N'ST00017', N'D000002');
-INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES (N'F000018', 925.00, '2026-08-16', N'Credit Card', N'Charge', N'ST00018', N'D000003');
+-- GUESTFOLIO (236 rows) --
+INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES
+  (N'F000001', 2080.00, '2005-01-06', N'Corporate Billing', N'Package', N'ST00001', NULL),
+  (N'F000002', 610.00, '2005-01-06', N'Corporate Billing', N'Service', N'ST00001', NULL),
+  (N'F000003', 3560.00, '2005-01-25', N'Check', N'Package', N'ST00002', NULL),
+  (N'F000004', 775.00, '2005-01-25', N'Check', N'Service', N'ST00002', NULL),
+  (N'F000005', 22.00, '2005-01-22', N'Check', N'Product', N'ST00002', N'D000007'),
+  (N'F000006', 2080.00, '2005-01-27', N'Credit Card', N'Package', N'ST00003', NULL),
+  (N'F000007', 710.00, '2005-01-27', N'Credit Card', N'Service', N'ST00003', NULL),
+  (N'F000008', 12.00, '2005-01-25', N'Credit Card', N'Product', N'ST00003', N'D000010'),
+  (N'F000009', 4450.00, '2005-02-15', N'Check', N'Package', N'ST00004', NULL),
+  (N'F000010', 655.00, '2005-02-15', N'Check', N'Service', N'ST00004', NULL),
+  (N'F000011', 44.00, '2005-02-12', N'Check', N'Product', N'ST00004', N'D000012'),
+  (N'F000012', 1520.00, '2005-02-19', N'Credit Card', N'Package', N'ST00005', NULL),
+  (N'F000013', 950.00, '2005-02-19', N'Credit Card', N'Service', N'ST00005', NULL),
+  (N'F000014', 12.00, '2005-02-18', N'Credit Card', N'Product', N'ST00005', N'D000010'),
+  (N'F000015', 560.00, '2005-02-19', N'Credit Card', N'Service', N'ST00006', NULL),
+  (N'F000016', 18.00, '2005-02-17', N'Credit Card', N'Product', N'ST00006', N'D000002'),
+  (N'F000017', 18.00, '2005-02-17', N'Credit Card', N'Product', N'ST00006', N'D000002'),
+  (N'F000018', 1520.00, '2005-02-22', N'Credit Card', N'Package', N'ST00007', NULL),
+  (N'F000019', 430.00, '2005-02-22', N'Credit Card', N'Service', N'ST00007', NULL),
+  (N'F000020', 35.00, '2005-02-21', N'Credit Card', N'Product', N'ST00007', N'D000014'),
+  (N'F000021', 4450.00, '2005-02-24', N'Corporate Billing', N'Package', N'ST00008', NULL),
+  (N'F000022', 680.00, '2005-02-24', N'Corporate Billing', N'Service', N'ST00008', NULL),
+  (N'F000023', 16.00, '2005-02-22', N'Corporate Billing', N'Product', N'ST00008', N'D000015'),
+  (N'F000024', 290.00, '2005-03-07', N'Credit Card', N'Service', N'ST00009', NULL),
+  (N'F000025', 25.00, '2005-03-05', N'Credit Card', N'Product', N'ST00009', N'D000004'),
+  (N'F000026', 70.00, '2005-03-05', N'Credit Card', N'Service', N'ST00010', NULL),
+  (N'F000027', 370.00, '2005-03-08', N'Corporate Billing', N'Service', N'ST00011', NULL),
+  (N'F000028', 350.00, '2005-04-08', N'Corporate Billing', N'Service', N'ST00012', NULL),
+  (N'F000029', 40.00, '2005-04-07', N'Corporate Billing', N'Product', N'ST00012', N'D000013'),
+  (N'F000030', 4480.00, '2005-04-19', N'Credit Card', N'Package', N'ST00013', NULL),
+  (N'F000031', 1075.00, '2005-04-19', N'Credit Card', N'Service', N'ST00013', NULL),
+  (N'F000032', 120.00, '2005-04-17', N'Corporate Billing', N'Service', N'ST00014', NULL),
+  (N'F000033', 22.00, '2005-04-16', N'Corporate Billing', N'Product', N'ST00014', N'D000012'),
+  (N'F000034', 375.00, '2005-04-24', N'Credit Card', N'Service', N'ST00015', NULL),
+  (N'F000035', 60.00, '2005-04-22', N'Credit Card', N'Product', N'ST00015', N'D000005'),
+  (N'F000036', 22.00, '2005-04-22', N'Credit Card', N'Product', N'ST00015', N'D000012'),
+  (N'F000037', 1520.00, '2005-04-26', N'Check', N'Package', N'ST00016', NULL),
+  (N'F000038', 445.00, '2005-04-26', N'Check', N'Service', N'ST00016', NULL),
+  (N'F000039', 80.00, '2005-04-23', N'Check', N'Product', N'ST00016', N'D000013'),
+  (N'F000040', 3560.00, '2005-05-27', N'Credit Card', N'Package', N'ST00017', NULL),
+  (N'F000041', 785.00, '2005-05-27', N'Credit Card', N'Service', N'ST00017', NULL),
+  (N'F000042', 195.00, '2005-05-26', N'Check', N'Service', N'ST00018', NULL),
+  (N'F000043', 60.00, '2005-05-25', N'Check', N'Product', N'ST00018', N'D000005'),
+  (N'F000044', 2560.00, '2005-06-18', N'Credit Card', N'Package', N'ST00019', NULL),
+  (N'F000045', 750.00, '2005-06-18', N'Credit Card', N'Service', N'ST00019', NULL),
+  (N'F000046', 1920.00, '2005-07-04', N'Credit Card', N'Room', N'ST00020', NULL),
+  (N'F000047', 385.00, '2005-07-04', N'Credit Card', N'Service', N'ST00020', NULL),
+  (N'F000048', 22.00, '2005-07-02', N'Credit Card', N'Product', N'ST00020', N'D000007'),
+  (N'F000049', 3560.00, '2005-07-07', N'Credit Card', N'Package', N'ST00021', NULL),
+  (N'F000050', 1075.00, '2005-07-07', N'Credit Card', N'Service', N'ST00021', NULL),
+  (N'F000051', 90.00, '2005-07-05', N'Credit Card', N'Product', N'ST00021', N'D000001'),
+  (N'F000052', 560.00, '2005-07-10', N'Credit Card', N'Service', N'ST00022', NULL),
+  (N'F000053', 70.00, '2005-07-07', N'Credit Card', N'Product', N'ST00022', N'D000014'),
+  (N'F000054', 775.00, '2005-07-13', N'Credit Card', N'Service', N'ST00023', NULL),
+  (N'F000055', 3120.00, '2005-07-19', N'Corporate Billing', N'Package', N'ST00024', NULL),
+  (N'F000056', 1430.00, '2005-07-19', N'Corporate Billing', N'Service', N'ST00024', NULL),
+  (N'F000057', 36.00, '2005-07-13', N'Corporate Billing', N'Product', N'ST00024', N'D000002'),
+  (N'F000058', 105.00, '2005-07-13', N'Corporate Billing', N'Product', N'ST00024', N'D000003'),
+  (N'F000059', 155.00, '2005-07-17', N'Credit Card', N'Service', N'ST00025', NULL),
+  (N'F000060', 15.00, '2005-07-16', N'Credit Card', N'Product', N'ST00025', N'D000006'),
+  (N'F000061', 285.00, '2005-07-20', N'Credit Card', N'Service', N'ST00026', NULL),
+  (N'F000062', 90.00, '2005-07-19', N'Credit Card', N'Product', N'ST00026', N'D000009'),
+  (N'F000063', 2560.00, '2005-07-23', N'Credit Card', N'Package', N'ST00027', NULL),
+  (N'F000064', 780.00, '2005-07-23', N'Credit Card', N'Service', N'ST00027', NULL),
+  (N'F000065', 3560.00, '2005-07-30', N'Credit Card', N'Package', N'ST00028', NULL),
+  (N'F000066', 790.00, '2005-07-30', N'Credit Card', N'Service', N'ST00028', NULL),
+  (N'F000067', 66.00, '2005-07-26', N'Credit Card', N'Product', N'ST00028', N'D000007'),
+  (N'F000068', 25.00, '2005-07-27', N'Credit Card', N'Product', N'ST00028', N'D000004'),
+  (N'F000069', 325.00, '2005-08-11', N'Credit Card', N'Service', N'ST00029', NULL),
+  (N'F000070', 415.00, '2005-08-19', N'Credit Card', N'Service', N'ST00030', NULL),
+  (N'F000071', 1140.00, '2005-08-21', N'Credit Card', N'Room', N'ST00031', NULL),
+  (N'F000072', 100.00, '2005-08-21', N'Credit Card', N'Service', N'ST00031', NULL),
+  (N'F000073', 3120.00, '2005-09-01', N'Credit Card', N'Package', N'ST00032', NULL),
+  (N'F000074', 1265.00, '2005-09-01', N'Credit Card', N'Service', N'ST00032', NULL),
+  (N'F000075', 35.00, '2005-09-09', N'Credit Card', N'Service', N'ST00033', NULL),
+  (N'F000076', 90.00, '2005-09-08', N'Credit Card', N'Product', N'ST00033', N'D000001'),
+  (N'F000077', 6230.00, '2005-09-18', N'Credit Card', N'Package', N'ST00034', NULL),
+  (N'F000078', 1075.00, '2005-09-18', N'Credit Card', N'Service', N'ST00034', NULL),
+  (N'F000079', 515.00, '2005-09-17', N'Credit Card', N'Service', N'ST00035', NULL),
+  (N'F000080', 255.00, '2005-09-16', N'Credit Card', N'Product', N'ST00035', N'D000008'),
+  (N'F000081', 180.00, '2005-09-16', N'Corporate Billing', N'Service', N'ST00036', NULL),
+  (N'F000082', 40.00, '2005-09-15', N'Corporate Billing', N'Product', N'ST00036', N'D000013'),
+  (N'F000083', 290.00, '2005-09-25', N'Credit Card', N'Service', N'ST00037', NULL),
+  (N'F000084', 40.00, '2005-09-24', N'Credit Card', N'Product', N'ST00037', N'D000013'),
+  (N'F000085', 25.00, '2005-09-24', N'Credit Card', N'Product', N'ST00037', N'D000004'),
+  (N'F000086', 160.00, '2005-09-27', N'Credit Card', N'Service', N'ST00038', NULL),
+  (N'F000087', 105.00, '2005-09-26', N'Credit Card', N'Product', N'ST00038', N'D000014'),
+  (N'F000088', 3560.00, '2005-10-05', N'Credit Card', N'Package', N'ST00039', NULL),
+  (N'F000089', 665.00, '2005-10-05', N'Credit Card', N'Service', N'ST00039', NULL),
+  (N'F000090', 45.00, '2005-10-03', N'Credit Card', N'Product', N'ST00039', N'D000001'),
+  (N'F000091', 3200.00, '2005-10-09', N'Credit Card', N'Package', N'ST00040', NULL),
+  (N'F000092', 840.00, '2005-10-09', N'Credit Card', N'Service', N'ST00040', NULL),
+  (N'F000093', 2080.00, '2005-10-27', N'Check', N'Package', N'ST00041', NULL),
+  (N'F000094', 975.00, '2005-10-27', N'Check', N'Service', N'ST00041', NULL),
+  (N'F000095', 3200.00, '2005-11-09', N'Credit Card', N'Package', N'ST00042', NULL),
+  (N'F000096', 690.00, '2005-11-09', N'Credit Card', N'Service', N'ST00042', NULL),
+  (N'F000097', 4480.00, '2005-11-16', N'Corporate Billing', N'Package', N'ST00043', NULL),
+  (N'F000098', 830.00, '2005-11-16', N'Corporate Billing', N'Service', N'ST00043', NULL),
+  (N'F000099', 280.00, '2005-11-12', N'Credit Card', N'Service', N'ST00044', NULL),
+  (N'F000100', 36.00, '2005-11-11', N'Credit Card', N'Product', N'ST00044', N'D000010');
+INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES
+  (N'F000101', 6230.00, '2005-11-17', N'Credit Card', N'Package', N'ST00045', NULL),
+  (N'F000102', 1450.00, '2005-11-17', N'Credit Card', N'Service', N'ST00045', NULL),
+  (N'F000103', 60.00, '2005-11-14', N'Credit Card', N'Product', N'ST00045', N'D000005'),
+  (N'F000104', 170.00, '2005-11-11', N'Credit Card', N'Service', N'ST00046', NULL),
+  (N'F000105', 45.00, '2005-11-10', N'Credit Card', N'Product', N'ST00046', N'D000001'),
+  (N'F000106', 15.00, '2005-11-10', N'Credit Card', N'Product', N'ST00046', N'D000006'),
+  (N'F000107', 260.00, '2005-11-15', N'Credit Card', N'Service', N'ST00047', NULL),
+  (N'F000108', 6230.00, '2005-11-26', N'Corporate Billing', N'Package', N'ST00048', NULL),
+  (N'F000109', 1125.00, '2005-11-26', N'Corporate Billing', N'Service', N'ST00048', NULL),
+  (N'F000110', 50.00, '2005-11-20', N'Corporate Billing', N'Product', N'ST00048', N'D000004'),
+  (N'F000111', 6230.00, '2005-11-29', N'Credit Card', N'Package', N'ST00049', NULL),
+  (N'F000112', 1180.00, '2005-11-29', N'Credit Card', N'Service', N'ST00049', NULL),
+  (N'F000113', 6230.00, '2005-12-01', N'Credit Card', N'Package', N'ST00050', NULL),
+  (N'F000114', 1200.00, '2005-12-01', N'Credit Card', N'Service', N'ST00050', NULL),
+  (N'F000115', 54.00, '2005-11-27', N'Credit Card', N'Product', N'ST00050', N'D000002'),
+  (N'F000116', 350.00, '2005-12-04', N'Credit Card', N'Service', N'ST00051', NULL),
+  (N'F000117', 6230.00, '2005-12-20', N'Check', N'Package', N'ST00052', NULL),
+  (N'F000118', 1335.00, '2005-12-20', N'Check', N'Service', N'ST00052', NULL),
+  (N'F000119', 350.00, '2005-12-16', N'Credit Card', N'Service', N'ST00053', NULL),
+  (N'F000120', 12.00, '2005-12-15', N'Credit Card', N'Product', N'ST00053', N'D000010'),
+  (N'F000121', 2080.00, '2005-12-20', N'Credit Card', N'Package', N'ST00054', NULL),
+  (N'F000122', 505.00, '2005-12-20', N'Credit Card', N'Service', N'ST00054', NULL),
+  (N'F000123', 1560.00, '2005-12-21', N'Credit Card', N'Room', N'ST00055', NULL),
+  (N'F000124', 100.00, '2005-12-21', N'Credit Card', N'Service', N'ST00055', NULL),
+  (N'F000125', 180.00, '2005-12-19', N'Credit Card', N'Product', N'ST00055', N'D000005'),
+  (N'F000126', 2560.00, '2006-01-12', N'Credit Card', N'Package', N'ST00056', NULL),
+  (N'F000127', 700.00, '2006-01-12', N'Credit Card', N'Service', N'ST00056', NULL),
+  (N'F000128', 90.00, '2006-01-10', N'Credit Card', N'Product', N'ST00056', N'D000001'),
+  (N'F000129', 350.00, '2006-01-24', N'Credit Card', N'Service', N'ST00057', NULL),
+  (N'F000130', 22.00, '2006-01-23', N'Credit Card', N'Product', N'ST00057', N'D000007'),
+  (N'F000131', 6230.00, '2006-02-17', N'Credit Card', N'Package', N'ST00058', NULL),
+  (N'F000132', 885.00, '2006-02-17', N'Credit Card', N'Service', N'ST00058', NULL),
+  (N'F000133', 12.00, '2006-02-10', N'Credit Card', N'Product', N'ST00058', N'D000010'),
+  (N'F000134', 1900.00, '2006-02-17', N'Credit Card', N'Room', N'ST00059', NULL),
+  (N'F000135', 660.00, '2006-02-17', N'Credit Card', N'Service', N'ST00059', NULL),
+  (N'F000136', 1520.00, '2006-02-18', N'Credit Card', N'Package', N'ST00060', NULL),
+  (N'F000137', 420.00, '2006-02-18', N'Credit Card', N'Service', N'ST00060', NULL),
+  (N'F000138', 44.00, '2006-02-14', N'Credit Card', N'Product', N'ST00060', N'D000007'),
+  (N'F000139', 1920.00, '2006-02-19', N'Credit Card', N'Room', N'ST00061', NULL),
+  (N'F000140', 545.00, '2006-02-19', N'Credit Card', N'Service', N'ST00061', NULL),
+  (N'F000141', 4450.00, '2006-02-22', N'Corporate Billing', N'Package', N'ST00062', NULL),
+  (N'F000142', 790.00, '2006-02-22', N'Corporate Billing', N'Service', N'ST00062', NULL),
+  (N'F000143', 25.00, '2006-02-19', N'Corporate Billing', N'Product', N'ST00062', N'D000004'),
+  (N'F000144', 1140.00, '2006-02-21', N'Credit Card', N'Room', N'ST00063', NULL),
+  (N'F000145', 300.00, '2006-02-21', N'Credit Card', N'Service', N'ST00063', NULL),
+  (N'F000146', 4480.00, '2006-03-12', N'Check', N'Package', N'ST00064', NULL),
+  (N'F000147', 1085.00, '2006-03-12', N'Check', N'Service', N'ST00064', NULL),
+  (N'F000148', 180.00, '2006-03-07', N'Check', N'Product', N'ST00064', N'D000005'),
+  (N'F000149', 3120.00, '2006-03-15', N'Corporate Billing', N'Package', N'ST00065', NULL),
+  (N'F000150', 570.00, '2006-03-15', N'Corporate Billing', N'Service', N'ST00065', NULL),
+  (N'F000151', 1900.00, '2006-03-19', N'Credit Card', N'Package', N'ST00066', NULL),
+  (N'F000152', 1210.00, '2006-03-19', N'Credit Card', N'Service', N'ST00066', NULL),
+  (N'F000153', 2080.00, '2006-03-18', N'Credit Card', N'Package', N'ST00067', NULL),
+  (N'F000154', 390.00, '2006-03-18', N'Credit Card', N'Service', N'ST00067', NULL),
+  (N'F000155', 320.00, '2006-04-07', N'Credit Card', N'Service', N'ST00068', NULL),
+  (N'F000156', 25.00, '2006-04-06', N'Credit Card', N'Product', N'ST00068', N'D000004'),
+  (N'F000157', 2560.00, '2006-04-18', N'Credit Card', N'Package', N'ST00069', NULL),
+  (N'F000158', 715.00, '2006-04-18', N'Credit Card', N'Service', N'ST00069', NULL),
+  (N'F000159', 16.00, '2006-04-15', N'Credit Card', N'Product', N'ST00069', N'D000015'),
+  (N'F000160', 305.00, '2006-04-16', N'Credit Card', N'Service', N'ST00070', NULL),
+  (N'F000161', 40.00, '2006-04-15', N'Credit Card', N'Product', N'ST00070', N'D000013'),
+  (N'F000162', 1900.00, '2006-04-22', N'Credit Card', N'Package', N'ST00071', NULL),
+  (N'F000163', 1190.00, '2006-04-22', N'Credit Card', N'Service', N'ST00071', NULL),
+  (N'F000164', 60.00, '2006-04-19', N'Credit Card', N'Product', N'ST00071', N'D000005'),
+  (N'F000165', 2560.00, '2006-04-30', N'Credit Card', N'Package', N'ST00072', NULL),
+  (N'F000166', 660.00, '2006-04-30', N'Credit Card', N'Service', N'ST00072', NULL),
+  (N'F000167', 120.00, '2006-04-26', N'Credit Card', N'Product', N'ST00072', N'D000013'),
+  (N'F000168', 60.00, '2006-04-29', N'Credit Card', N'Product', N'ST00072', N'D000005'),
+  (N'F000169', 1900.00, '2006-05-08', N'Credit Card', N'Room', N'ST00073', NULL),
+  (N'F000170', 1115.00, '2006-05-08', N'Credit Card', N'Service', N'ST00073', NULL),
+  (N'F000171', 1520.00, '2006-05-20', N'Credit Card', N'Package', N'ST00074', NULL),
+  (N'F000172', 515.00, '2006-05-20', N'Credit Card', N'Service', N'ST00074', NULL),
+  (N'F000173', 60.00, '2006-05-17', N'Credit Card', N'Product', N'ST00074', N'D000005'),
+  (N'F000174', 4480.00, '2006-05-30', N'Credit Card', N'Package', N'ST00075', NULL),
+  (N'F000175', 1050.00, '2006-05-30', N'Credit Card', N'Service', N'ST00075', NULL),
+  (N'F000176', 810.00, '2006-06-07', N'Credit Card', N'Service', N'ST00076', NULL),
+  (N'F000177', 15.00, '2006-06-05', N'Credit Card', N'Product', N'ST00076', N'D000006'),
+  (N'F000178', 24.00, '2006-06-04', N'Credit Card', N'Product', N'ST00076', N'D000010'),
+  (N'F000179', 1560.00, '2006-06-10', N'Credit Card', N'Room', N'ST00077', NULL),
+  (N'F000180', 540.00, '2006-06-10', N'Credit Card', N'Service', N'ST00077', NULL),
+  (N'F000181', 45.00, '2006-06-07', N'Credit Card', N'Product', N'ST00077', N'D000001'),
+  (N'F000182', 25.00, '2006-06-08', N'Credit Card', N'Product', N'ST00077', N'D000004'),
+  (N'F000183', 245.00, '2006-06-11', N'Credit Card', N'Service', N'ST00078', NULL),
+  (N'F000184', 60.00, '2006-06-10', N'Credit Card', N'Product', N'ST00078', N'D000005'),
+  (N'F000185', 315.00, '2006-06-12', N'Credit Card', N'Service', N'ST00079', NULL),
+  (N'F000186', 45.00, '2006-06-10', N'Credit Card', N'Product', N'ST00079', N'D000001'),
+  (N'F000187', 2560.00, '2006-06-14', N'Check', N'Package', N'ST00080', NULL),
+  (N'F000188', 555.00, '2006-06-14', N'Check', N'Service', N'ST00080', NULL),
+  (N'F000189', 1900.00, '2006-06-18', N'Credit Card', N'Room', N'ST00081', NULL),
+  (N'F000190', 575.00, '2006-06-18', N'Credit Card', N'Service', N'ST00081', NULL),
+  (N'F000191', 18.00, '2006-06-16', N'Credit Card', N'Product', N'ST00081', N'D000002'),
+  (N'F000192', 75.00, '2006-06-16', N'Credit Card', N'Product', N'ST00081', N'D000004'),
+  (N'F000193', 3120.00, '2006-07-01', N'Credit Card', N'Package', N'ST00082', NULL),
+  (N'F000194', 625.00, '2006-07-01', N'Credit Card', N'Service', N'ST00082', NULL),
+  (N'F000195', 2600.00, '2006-08-16', N'Credit Card', N'Room', N'ST00083', NULL),
+  (N'F000196', 490.00, '2006-08-16', N'Credit Card', N'Service', N'ST00083', NULL),
+  (N'F000197', 120.00, '2006-08-14', N'Credit Card', N'Product', N'ST00083', N'D000005'),
+  (N'F000198', 2560.00, '2006-08-16', N'Credit Card', N'Package', N'ST00084', NULL),
+  (N'F000199', 550.00, '2006-08-16', N'Credit Card', N'Service', N'ST00084', NULL),
+  (N'F000200', 18.00, '2006-08-15', N'Credit Card', N'Product', N'ST00084', N'D000002');
+INSERT INTO billing.GUESTFOLIO (FolioID, Amount, TransactionDate, PaymentMethod, TransactionType, StayID, ProductID) VALUES
+  (N'F000201', 2560.00, '2006-08-18', N'Credit Card', N'Package', N'ST00085', NULL),
+  (N'F000202', 735.00, '2006-08-18', N'Credit Card', N'Service', N'ST00085', NULL),
+  (N'F000203', 40.00, '2006-08-14', N'Credit Card', N'Product', N'ST00085', N'D000013'),
+  (N'F000204', 80.00, '2006-08-19', N'Check', N'Service', N'ST00086', NULL),
+  (N'F000205', 60.00, '2006-08-18', N'Check', N'Product', N'ST00086', N'D000005'),
+  (N'F000206', 335.00, '2006-08-25', N'Credit Card', N'Service', N'ST00087', NULL),
+  (N'F000207', 6230.00, '2006-09-30', N'Credit Card', N'Package', N'ST00088', NULL),
+  (N'F000208', 1370.00, '2006-09-30', N'Credit Card', N'Service', N'ST00088', NULL),
+  (N'F000209', 170.00, '2006-09-25', N'Credit Card', N'Service', N'ST00089', NULL),
+  (N'F000210', 15.00, '2006-09-24', N'Credit Card', N'Product', N'ST00089', N'D000006'),
+  (N'F000211', 16.00, '2006-09-24', N'Credit Card', N'Product', N'ST00089', N'D000015'),
+  (N'F000212', 2080.00, '2006-10-09', N'Corporate Billing', N'Package', N'ST00090', NULL),
+  (N'F000213', 795.00, '2006-10-09', N'Corporate Billing', N'Service', N'ST00090', NULL),
+  (N'F000214', 745.00, '2006-10-09', N'Credit Card', N'Service', N'ST00091', NULL),
+  (N'F000215', 18.00, '2006-10-08', N'Credit Card', N'Product', N'ST00091', N'D000002'),
+  (N'F000216', 2080.00, '2006-10-12', N'Credit Card', N'Package', N'ST00092', NULL),
+  (N'F000217', 585.00, '2006-10-12', N'Credit Card', N'Service', N'ST00092', NULL),
+  (N'F000218', 22.00, '2006-10-11', N'Credit Card', N'Product', N'ST00092', N'D000007'),
+  (N'F000219', 16.00, '2006-10-11', N'Credit Card', N'Product', N'ST00092', N'D000015'),
+  (N'F000220', 590.00, '2006-10-19', N'Credit Card', N'Service', N'ST00093', NULL),
+  (N'F000221', 6230.00, '2006-10-27', N'Credit Card', N'Package', N'ST00094', NULL),
+  (N'F000222', 840.00, '2006-10-27', N'Credit Card', N'Service', N'ST00094', NULL),
+  (N'F000223', 48.00, '2006-10-23', N'Credit Card', N'Product', N'ST00094', N'D000015'),
+  (N'F000224', 84.00, '2006-10-22', N'Credit Card', N'Product', N'ST00094', N'D000011'),
+  (N'F000225', 2080.00, '2006-11-05', N'Check', N'Package', N'ST00095', NULL),
+  (N'F000226', 560.00, '2006-11-05', N'Check', N'Service', N'ST00095', NULL),
+  (N'F000227', 6230.00, '2006-12-10', N'Check', N'Package', N'ST00096', NULL),
+  (N'F000228', 1160.00, '2006-12-10', N'Check', N'Service', N'ST00096', NULL),
+  (N'F000229', 30.00, '2006-12-07', N'Check', N'Product', N'ST00096', N'D000006'),
+  (N'F000230', 170.00, '2006-12-09', N'Check', N'Product', N'ST00096', N'D000008'),
+  (N'F000231', 625.00, '2006-12-17', N'Credit Card', N'Service', N'ST00097', NULL),
+  (N'F000232', 60.00, '2006-12-14', N'Credit Card', N'Product', N'ST00097', N'D000005'),
+  (N'F000233', 430.00, '2006-12-18', N'Credit Card', N'Service', N'ST00098', NULL),
+  (N'F000234', 48.00, '2006-12-16', N'Credit Card', N'Product', N'ST00098', N'D000015'),
+  (N'F000235', 4450.00, '2006-12-28', N'Credit Card', N'Package', N'ST00099', NULL),
+  (N'F000236', 830.00, '2006-12-28', N'Credit Card', N'Service', N'ST00099', NULL);
 GO
 
--- TRANSACTION (18 rows) --
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000001', N'Completed', N'G000001');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000002', N'Completed', N'G000002');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000003', N'Completed', N'G000003');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000004', N'Completed', N'G000004');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000005', N'Completed', N'G000005');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000006', N'Completed', N'G000006');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000007', N'Completed', N'G000007');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000008', N'Completed', N'G000008');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000009', N'Completed', N'G000009');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000010', N'Completed', N'G000010');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000011', N'Completed', N'G000011');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000012', N'Completed', N'G000012');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000013', N'Completed', N'G000013');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000014', N'Completed', N'G000014');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000015', N'Completed', N'G000015');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000016', N'Completed', N'G000016');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000017', N'Completed', N'G000017');
-INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES (N'T000018', N'Completed', N'G000018');
+-- TRANSACTION (99 rows) --
+INSERT INTO billing.[TRANSACTION] (TransactionID, TransactionStatus, GuestID) VALUES
+  (N'T000001', N'Settled', N'G000037'),
+  (N'T000002', N'Settled', N'G000002'),
+  (N'T000003', N'Settled', N'G000019'),
+  (N'T000004', N'Settled', N'G000042'),
+  (N'T000005', N'Settled', N'G000028'),
+  (N'T000006', N'Settled', N'G000044'),
+  (N'T000007', N'Settled', N'G000012'),
+  (N'T000008', N'Settled', N'G000047'),
+  (N'T000009', N'Settled', N'G000005'),
+  (N'T000010', N'Settled', N'G000022'),
+  (N'T000011', N'Settled', N'G000030'),
+  (N'T000012', N'Settled', N'G000005'),
+  (N'T000013', N'Settled', N'G000037'),
+  (N'T000014', N'Settled', N'G000046'),
+  (N'T000015', N'Settled', N'G000030'),
+  (N'T000016', N'Settled', N'G000048'),
+  (N'T000017', N'Settled', N'G000009'),
+  (N'T000018', N'Settled', N'G000025'),
+  (N'T000019', N'Settled', N'G000032'),
+  (N'T000020', N'Settled', N'G000041'),
+  (N'T000021', N'Settled', N'G000023'),
+  (N'T000022', N'Settled', N'G000004'),
+  (N'T000023', N'Settled', N'G000007'),
+  (N'T000024', N'Settled', N'G000024'),
+  (N'T000025', N'Settled', N'G000005'),
+  (N'T000026', N'Settled', N'G000038'),
+  (N'T000027', N'Settled', N'G000021'),
+  (N'T000028', N'Settled', N'G000035'),
+  (N'T000029', N'Settled', N'G000030'),
+  (N'T000030', N'Settled', N'G000018'),
+  (N'T000031', N'Settled', N'G000024'),
+  (N'T000032', N'Settled', N'G000023'),
+  (N'T000033', N'Settled', N'G000043'),
+  (N'T000034', N'Settled', N'G000039'),
+  (N'T000035', N'Settled', N'G000005'),
+  (N'T000036', N'Settled', N'G000012'),
+  (N'T000037', N'Settled', N'G000002'),
+  (N'T000038', N'Settled', N'G000007'),
+  (N'T000039', N'Settled', N'G000042'),
+  (N'T000040', N'Settled', N'G000032'),
+  (N'T000041', N'Settled', N'G000027'),
+  (N'T000042', N'Settled', N'G000009'),
+  (N'T000043', N'Settled', N'G000037'),
+  (N'T000044', N'Settled', N'G000002'),
+  (N'T000045', N'Settled', N'G000011'),
+  (N'T000046', N'Settled', N'G000017'),
+  (N'T000047', N'Settled', N'G000020'),
+  (N'T000048', N'Settled', N'G000006'),
+  (N'T000049', N'Settled', N'G000027'),
+  (N'T000050', N'Settled', N'G000048'),
+  (N'T000051', N'Settled', N'G000040'),
+  (N'T000052', N'Settled', N'G000016'),
+  (N'T000053', N'Settled', N'G000044'),
+  (N'T000054', N'Settled', N'G000034'),
+  (N'T000055', N'Settled', N'G000011'),
+  (N'T000056', N'Settled', N'G000036'),
+  (N'T000057', N'Settled', N'G000017'),
+  (N'T000058', N'Settled', N'G000016'),
+  (N'T000059', N'Settled', N'G000014'),
+  (N'T000060', N'Settled', N'G000040'),
+  (N'T000061', N'Settled', N'G000042'),
+  (N'T000062', N'Settled', N'G000037'),
+  (N'T000063', N'Settled', N'G000034'),
+  (N'T000064', N'Settled', N'G000031'),
+  (N'T000065', N'Settled', N'G000011'),
+  (N'T000066', N'Settled', N'G000016'),
+  (N'T000067', N'Settled', N'G000029'),
+  (N'T000068', N'Settled', N'G000002'),
+  (N'T000069', N'Settled', N'G000019'),
+  (N'T000070', N'Settled', N'G000043'),
+  (N'T000071', N'Settled', N'G000014'),
+  (N'T000072', N'Settled', N'G000042'),
+  (N'T000073', N'Settled', N'G000001'),
+  (N'T000074', N'Settled', N'G000048'),
+  (N'T000075', N'Settled', N'G000008'),
+  (N'T000076', N'Settled', N'G000046'),
+  (N'T000077', N'Settled', N'G000026'),
+  (N'T000078', N'Settled', N'G000020'),
+  (N'T000079', N'Settled', N'G000025'),
+  (N'T000080', N'Settled', N'G000045'),
+  (N'T000081', N'Settled', N'G000010'),
+  (N'T000082', N'Settled', N'G000015'),
+  (N'T000083', N'Settled', N'G000031'),
+  (N'T000084', N'Settled', N'G000029'),
+  (N'T000085', N'Settled', N'G000011'),
+  (N'T000086', N'Settled', N'G000025'),
+  (N'T000087', N'Settled', N'G000022'),
+  (N'T000088', N'Settled', N'G000013'),
+  (N'T000089', N'Settled', N'G000020'),
+  (N'T000090', N'Settled', N'G000003'),
+  (N'T000091', N'Settled', N'G000033'),
+  (N'T000092', N'Settled', N'G000027'),
+  (N'T000093', N'Settled', N'G000046'),
+  (N'T000094', N'Settled', N'G000040'),
+  (N'T000095', N'Settled', N'G000004'),
+  (N'T000096', N'Settled', N'G000031'),
+  (N'T000097', N'Settled', N'G000044'),
+  (N'T000098', N'Settled', N'G000030'),
+  (N'T000099', N'Settled', N'G000029');
 GO
 
--- PAYS (18 rows) --
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000001', N'F000001');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000002', N'F000002');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000003', N'F000003');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000004', N'F000004');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000005', N'F000005');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000006', N'F000006');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000007', N'F000007');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000008', N'F000008');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000009', N'F000009');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000010', N'F000010');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000011', N'F000011');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000012', N'F000012');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000013', N'F000013');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000014', N'F000014');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000015', N'F000015');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000016', N'F000016');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000017', N'F000017');
-INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES (N'T000018', N'F000018');
+-- PAYS (236 rows) --
+INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES
+  (N'T000001', N'F000001'),
+  (N'T000001', N'F000002'),
+  (N'T000002', N'F000003'),
+  (N'T000002', N'F000004'),
+  (N'T000002', N'F000005'),
+  (N'T000003', N'F000006'),
+  (N'T000003', N'F000007'),
+  (N'T000003', N'F000008'),
+  (N'T000004', N'F000009'),
+  (N'T000004', N'F000010'),
+  (N'T000004', N'F000011'),
+  (N'T000005', N'F000012'),
+  (N'T000005', N'F000013'),
+  (N'T000005', N'F000014'),
+  (N'T000006', N'F000015'),
+  (N'T000006', N'F000016'),
+  (N'T000006', N'F000017'),
+  (N'T000007', N'F000018'),
+  (N'T000007', N'F000019'),
+  (N'T000007', N'F000020'),
+  (N'T000008', N'F000021'),
+  (N'T000008', N'F000022'),
+  (N'T000008', N'F000023'),
+  (N'T000009', N'F000024'),
+  (N'T000009', N'F000025'),
+  (N'T000010', N'F000026'),
+  (N'T000011', N'F000027'),
+  (N'T000012', N'F000028'),
+  (N'T000012', N'F000029'),
+  (N'T000013', N'F000030'),
+  (N'T000013', N'F000031'),
+  (N'T000014', N'F000032'),
+  (N'T000014', N'F000033'),
+  (N'T000015', N'F000034'),
+  (N'T000015', N'F000035'),
+  (N'T000015', N'F000036'),
+  (N'T000016', N'F000037'),
+  (N'T000016', N'F000038'),
+  (N'T000016', N'F000039'),
+  (N'T000017', N'F000040'),
+  (N'T000017', N'F000041'),
+  (N'T000018', N'F000042'),
+  (N'T000018', N'F000043'),
+  (N'T000019', N'F000044'),
+  (N'T000019', N'F000045'),
+  (N'T000020', N'F000046'),
+  (N'T000020', N'F000047'),
+  (N'T000020', N'F000048'),
+  (N'T000021', N'F000049'),
+  (N'T000021', N'F000050'),
+  (N'T000021', N'F000051'),
+  (N'T000022', N'F000052'),
+  (N'T000022', N'F000053'),
+  (N'T000023', N'F000054'),
+  (N'T000024', N'F000055'),
+  (N'T000024', N'F000056'),
+  (N'T000024', N'F000057'),
+  (N'T000024', N'F000058'),
+  (N'T000025', N'F000059'),
+  (N'T000025', N'F000060'),
+  (N'T000026', N'F000061'),
+  (N'T000026', N'F000062'),
+  (N'T000027', N'F000063'),
+  (N'T000027', N'F000064'),
+  (N'T000028', N'F000065'),
+  (N'T000028', N'F000066'),
+  (N'T000028', N'F000067'),
+  (N'T000028', N'F000068'),
+  (N'T000029', N'F000069'),
+  (N'T000030', N'F000070'),
+  (N'T000031', N'F000071'),
+  (N'T000031', N'F000072'),
+  (N'T000032', N'F000073'),
+  (N'T000032', N'F000074'),
+  (N'T000033', N'F000075'),
+  (N'T000033', N'F000076'),
+  (N'T000034', N'F000077'),
+  (N'T000034', N'F000078'),
+  (N'T000035', N'F000079'),
+  (N'T000035', N'F000080'),
+  (N'T000036', N'F000081'),
+  (N'T000036', N'F000082'),
+  (N'T000037', N'F000083'),
+  (N'T000037', N'F000084'),
+  (N'T000037', N'F000085'),
+  (N'T000038', N'F000086'),
+  (N'T000038', N'F000087'),
+  (N'T000039', N'F000088'),
+  (N'T000039', N'F000089'),
+  (N'T000039', N'F000090'),
+  (N'T000040', N'F000091'),
+  (N'T000040', N'F000092'),
+  (N'T000041', N'F000093'),
+  (N'T000041', N'F000094'),
+  (N'T000042', N'F000095'),
+  (N'T000042', N'F000096'),
+  (N'T000043', N'F000097'),
+  (N'T000043', N'F000098'),
+  (N'T000044', N'F000099'),
+  (N'T000044', N'F000100');
+INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES
+  (N'T000045', N'F000101'),
+  (N'T000045', N'F000102'),
+  (N'T000045', N'F000103'),
+  (N'T000046', N'F000104'),
+  (N'T000046', N'F000105'),
+  (N'T000046', N'F000106'),
+  (N'T000047', N'F000107'),
+  (N'T000048', N'F000108'),
+  (N'T000048', N'F000109'),
+  (N'T000048', N'F000110'),
+  (N'T000049', N'F000111'),
+  (N'T000049', N'F000112'),
+  (N'T000050', N'F000113'),
+  (N'T000050', N'F000114'),
+  (N'T000050', N'F000115'),
+  (N'T000051', N'F000116'),
+  (N'T000052', N'F000117'),
+  (N'T000052', N'F000118'),
+  (N'T000053', N'F000119'),
+  (N'T000053', N'F000120'),
+  (N'T000054', N'F000121'),
+  (N'T000054', N'F000122'),
+  (N'T000055', N'F000123'),
+  (N'T000055', N'F000124'),
+  (N'T000055', N'F000125'),
+  (N'T000056', N'F000126'),
+  (N'T000056', N'F000127'),
+  (N'T000056', N'F000128'),
+  (N'T000057', N'F000129'),
+  (N'T000057', N'F000130'),
+  (N'T000058', N'F000131'),
+  (N'T000058', N'F000132'),
+  (N'T000058', N'F000133'),
+  (N'T000059', N'F000134'),
+  (N'T000059', N'F000135'),
+  (N'T000060', N'F000136'),
+  (N'T000060', N'F000137'),
+  (N'T000060', N'F000138'),
+  (N'T000061', N'F000139'),
+  (N'T000061', N'F000140'),
+  (N'T000062', N'F000141'),
+  (N'T000062', N'F000142'),
+  (N'T000062', N'F000143'),
+  (N'T000063', N'F000144'),
+  (N'T000063', N'F000145'),
+  (N'T000064', N'F000146'),
+  (N'T000064', N'F000147'),
+  (N'T000064', N'F000148'),
+  (N'T000065', N'F000149'),
+  (N'T000065', N'F000150'),
+  (N'T000066', N'F000151'),
+  (N'T000066', N'F000152'),
+  (N'T000067', N'F000153'),
+  (N'T000067', N'F000154'),
+  (N'T000068', N'F000155'),
+  (N'T000068', N'F000156'),
+  (N'T000069', N'F000157'),
+  (N'T000069', N'F000158'),
+  (N'T000069', N'F000159'),
+  (N'T000070', N'F000160'),
+  (N'T000070', N'F000161'),
+  (N'T000071', N'F000162'),
+  (N'T000071', N'F000163'),
+  (N'T000071', N'F000164'),
+  (N'T000072', N'F000165'),
+  (N'T000072', N'F000166'),
+  (N'T000072', N'F000167'),
+  (N'T000072', N'F000168'),
+  (N'T000073', N'F000169'),
+  (N'T000073', N'F000170'),
+  (N'T000074', N'F000171'),
+  (N'T000074', N'F000172'),
+  (N'T000074', N'F000173'),
+  (N'T000075', N'F000174'),
+  (N'T000075', N'F000175'),
+  (N'T000076', N'F000176'),
+  (N'T000076', N'F000177'),
+  (N'T000076', N'F000178'),
+  (N'T000077', N'F000179'),
+  (N'T000077', N'F000180'),
+  (N'T000077', N'F000181'),
+  (N'T000077', N'F000182'),
+  (N'T000078', N'F000183'),
+  (N'T000078', N'F000184'),
+  (N'T000079', N'F000185'),
+  (N'T000079', N'F000186'),
+  (N'T000080', N'F000187'),
+  (N'T000080', N'F000188'),
+  (N'T000081', N'F000189'),
+  (N'T000081', N'F000190'),
+  (N'T000081', N'F000191'),
+  (N'T000081', N'F000192'),
+  (N'T000082', N'F000193'),
+  (N'T000082', N'F000194'),
+  (N'T000083', N'F000195'),
+  (N'T000083', N'F000196'),
+  (N'T000083', N'F000197'),
+  (N'T000084', N'F000198'),
+  (N'T000084', N'F000199'),
+  (N'T000084', N'F000200');
+INSERT INTO billing.PAYS (TransactionID, FolioID) VALUES
+  (N'T000085', N'F000201'),
+  (N'T000085', N'F000202'),
+  (N'T000085', N'F000203'),
+  (N'T000086', N'F000204'),
+  (N'T000086', N'F000205'),
+  (N'T000087', N'F000206'),
+  (N'T000088', N'F000207'),
+  (N'T000088', N'F000208'),
+  (N'T000089', N'F000209'),
+  (N'T000089', N'F000210'),
+  (N'T000089', N'F000211'),
+  (N'T000090', N'F000212'),
+  (N'T000090', N'F000213'),
+  (N'T000091', N'F000214'),
+  (N'T000091', N'F000215'),
+  (N'T000092', N'F000216'),
+  (N'T000092', N'F000217'),
+  (N'T000092', N'F000218'),
+  (N'T000092', N'F000219'),
+  (N'T000093', N'F000220'),
+  (N'T000094', N'F000221'),
+  (N'T000094', N'F000222'),
+  (N'T000094', N'F000223'),
+  (N'T000094', N'F000224'),
+  (N'T000095', N'F000225'),
+  (N'T000095', N'F000226'),
+  (N'T000096', N'F000227'),
+  (N'T000096', N'F000228'),
+  (N'T000096', N'F000229'),
+  (N'T000096', N'F000230'),
+  (N'T000097', N'F000231'),
+  (N'T000097', N'F000232'),
+  (N'T000098', N'F000233'),
+  (N'T000098', N'F000234'),
+  (N'T000099', N'F000235'),
+  (N'T000099', N'F000236');
 GO
 
--- QUESTIONNAIRE (15 rows) --
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000001', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000002', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000003', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000004', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000005', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000006', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000007', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000008', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000009', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000010', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000011', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000012', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000013', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000014', 0, 0);
-INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES (N'Q000015', 0, 0);
+-- QUESTIONNAIRE (99 rows) --
+INSERT INTO booking.QUESTIONNAIRE (QuestionnaireID, AnyRecentSurgery, IsPregnant) VALUES
+  (N'Q000001', 0, 0),
+  (N'Q000002', 1, 1),
+  (N'Q000003', 0, 0),
+  (N'Q000004', 0, 0),
+  (N'Q000005', 0, 0),
+  (N'Q000006', 0, 0),
+  (N'Q000007', 0, 0),
+  (N'Q000008', 0, 0),
+  (N'Q000009', 0, 1),
+  (N'Q000010', 0, 0),
+  (N'Q000011', 0, 0),
+  (N'Q000012', 0, 0),
+  (N'Q000013', 0, 0),
+  (N'Q000014', 0, 0),
+  (N'Q000015', 0, 0),
+  (N'Q000016', 0, 0),
+  (N'Q000017', 0, 0),
+  (N'Q000018', 0, 0),
+  (N'Q000019', 0, 0),
+  (N'Q000020', 0, 0),
+  (N'Q000021', 0, 0),
+  (N'Q000022', 0, 0),
+  (N'Q000023', 0, 0),
+  (N'Q000024', 0, 0),
+  (N'Q000025', 0, 1),
+  (N'Q000026', 0, 0),
+  (N'Q000027', 0, 0),
+  (N'Q000028', 0, 0),
+  (N'Q000029', 0, 0),
+  (N'Q000030', 0, 0),
+  (N'Q000031', 0, 0),
+  (N'Q000032', 0, 0),
+  (N'Q000033', 1, 0),
+  (N'Q000034', 0, 0),
+  (N'Q000035', 0, 1),
+  (N'Q000036', 0, 0),
+  (N'Q000037', 1, 0),
+  (N'Q000038', 1, 0),
+  (N'Q000039', 0, 0),
+  (N'Q000040', 0, 0),
+  (N'Q000041', 0, 0),
+  (N'Q000042', 0, 1),
+  (N'Q000043', 0, 0),
+  (N'Q000044', 0, 0),
+  (N'Q000045', 0, 0),
+  (N'Q000046', 0, 0),
+  (N'Q000047', 0, 0),
+  (N'Q000048', 0, 0),
+  (N'Q000049', 0, 0),
+  (N'Q000050', 0, 0),
+  (N'Q000051', 0, 0),
+  (N'Q000052', 0, 0),
+  (N'Q000053', 0, 0),
+  (N'Q000054', 0, 0),
+  (N'Q000055', 0, 0),
+  (N'Q000056', 0, 0),
+  (N'Q000057', 0, 0),
+  (N'Q000058', 0, 0),
+  (N'Q000059', 0, 0),
+  (N'Q000060', 0, 0),
+  (N'Q000061', 0, 0),
+  (N'Q000062', 0, 0),
+  (N'Q000063', 0, 0),
+  (N'Q000064', 0, 0),
+  (N'Q000065', 1, 0),
+  (N'Q000066', 0, 0),
+  (N'Q000067', 0, 1),
+  (N'Q000068', 0, 1),
+  (N'Q000069', 0, 0),
+  (N'Q000070', 0, 0),
+  (N'Q000071', 0, 1),
+  (N'Q000072', 1, 0),
+  (N'Q000073', 0, 0),
+  (N'Q000074', 0, 0),
+  (N'Q000075', 0, 0),
+  (N'Q000076', 0, 0),
+  (N'Q000077', 0, 0),
+  (N'Q000078', 0, 0),
+  (N'Q000079', 0, 0),
+  (N'Q000080', 0, 0),
+  (N'Q000081', 0, 0),
+  (N'Q000082', 0, 0),
+  (N'Q000083', 0, 0),
+  (N'Q000084', 0, 0),
+  (N'Q000085', 0, 0),
+  (N'Q000086', 0, 0),
+  (N'Q000087', 0, 0),
+  (N'Q000088', 0, 0),
+  (N'Q000089', 0, 0),
+  (N'Q000090', 0, 0),
+  (N'Q000091', 0, 0),
+  (N'Q000092', 0, 0),
+  (N'Q000093', 0, 0),
+  (N'Q000094', 1, 0),
+  (N'Q000095', 0, 0),
+  (N'Q000096', 1, 0),
+  (N'Q000097', 0, 0),
+  (N'Q000098', 0, 0),
+  (N'Q000099', 0, 0);
 GO
 
--- HEALTHDATA (15 rows) --
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000001', N'RES0001');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000002', N'RES0002');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000003', N'RES0003');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000004', N'RES0004');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000005', N'RES0005');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000006', N'RES0006');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000007', N'RES0007');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000008', N'RES0008');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000009', N'RES0009');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000010', N'RES0010');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000011', N'RES0011');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000012', N'RES0012');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000013', N'RES0013');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000014', N'RES0014');
-INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES (N'Q000015', N'RES0015');
+-- HEALTHDATA (99 rows) --
+INSERT INTO booking.HEALTHDATA (QuestionnaireID, ReservationID) VALUES
+  (N'Q000001', N'RES0001'),
+  (N'Q000002', N'RES0002'),
+  (N'Q000003', N'RES0003'),
+  (N'Q000004', N'RES0004'),
+  (N'Q000005', N'RES0005'),
+  (N'Q000006', N'RES0006'),
+  (N'Q000007', N'RES0007'),
+  (N'Q000008', N'RES0008'),
+  (N'Q000009', N'RES0009'),
+  (N'Q000010', N'RES0010'),
+  (N'Q000011', N'RES0011'),
+  (N'Q000012', N'RES0012'),
+  (N'Q000013', N'RES0013'),
+  (N'Q000014', N'RES0014'),
+  (N'Q000015', N'RES0015'),
+  (N'Q000016', N'RES0016'),
+  (N'Q000017', N'RES0017'),
+  (N'Q000018', N'RES0018'),
+  (N'Q000019', N'RES0019'),
+  (N'Q000020', N'RES0020'),
+  (N'Q000021', N'RES0021'),
+  (N'Q000022', N'RES0022'),
+  (N'Q000023', N'RES0023'),
+  (N'Q000024', N'RES0024'),
+  (N'Q000025', N'RES0025'),
+  (N'Q000026', N'RES0026'),
+  (N'Q000027', N'RES0027'),
+  (N'Q000028', N'RES0028'),
+  (N'Q000029', N'RES0029'),
+  (N'Q000030', N'RES0030'),
+  (N'Q000031', N'RES0031'),
+  (N'Q000032', N'RES0032'),
+  (N'Q000033', N'RES0033'),
+  (N'Q000034', N'RES0034'),
+  (N'Q000035', N'RES0035'),
+  (N'Q000036', N'RES0036'),
+  (N'Q000037', N'RES0037'),
+  (N'Q000038', N'RES0038'),
+  (N'Q000039', N'RES0039'),
+  (N'Q000040', N'RES0040'),
+  (N'Q000041', N'RES0041'),
+  (N'Q000042', N'RES0042'),
+  (N'Q000043', N'RES0043'),
+  (N'Q000044', N'RES0044'),
+  (N'Q000045', N'RES0045'),
+  (N'Q000046', N'RES0046'),
+  (N'Q000047', N'RES0047'),
+  (N'Q000048', N'RES0048'),
+  (N'Q000049', N'RES0049'),
+  (N'Q000050', N'RES0050'),
+  (N'Q000051', N'RES0051'),
+  (N'Q000052', N'RES0052'),
+  (N'Q000053', N'RES0053'),
+  (N'Q000054', N'RES0054'),
+  (N'Q000055', N'RES0055'),
+  (N'Q000056', N'RES0056'),
+  (N'Q000057', N'RES0057'),
+  (N'Q000058', N'RES0058'),
+  (N'Q000059', N'RES0059'),
+  (N'Q000060', N'RES0060'),
+  (N'Q000061', N'RES0061'),
+  (N'Q000062', N'RES0062'),
+  (N'Q000063', N'RES0063'),
+  (N'Q000064', N'RES0064'),
+  (N'Q000065', N'RES0065'),
+  (N'Q000066', N'RES0066'),
+  (N'Q000067', N'RES0067'),
+  (N'Q000068', N'RES0068'),
+  (N'Q000069', N'RES0069'),
+  (N'Q000070', N'RES0070'),
+  (N'Q000071', N'RES0071'),
+  (N'Q000072', N'RES0072'),
+  (N'Q000073', N'RES0073'),
+  (N'Q000074', N'RES0074'),
+  (N'Q000075', N'RES0075'),
+  (N'Q000076', N'RES0076'),
+  (N'Q000077', N'RES0077'),
+  (N'Q000078', N'RES0078'),
+  (N'Q000079', N'RES0079'),
+  (N'Q000080', N'RES0080'),
+  (N'Q000081', N'RES0081'),
+  (N'Q000082', N'RES0082'),
+  (N'Q000083', N'RES0083'),
+  (N'Q000084', N'RES0084'),
+  (N'Q000085', N'RES0085'),
+  (N'Q000086', N'RES0086'),
+  (N'Q000087', N'RES0087'),
+  (N'Q000088', N'RES0088'),
+  (N'Q000089', N'RES0089'),
+  (N'Q000090', N'RES0090'),
+  (N'Q000091', N'RES0091'),
+  (N'Q000092', N'RES0092'),
+  (N'Q000093', N'RES0093'),
+  (N'Q000094', N'RES0094'),
+  (N'Q000095', N'RES0095'),
+  (N'Q000096', N'RES0096'),
+  (N'Q000097', N'RES0097'),
+  (N'Q000098', N'RES0098'),
+  (N'Q000099', N'RES0099');
 GO
 
--- PREFERENCE (15 rows) --
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0001', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0002', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0003', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0004', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0005', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0006', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0007', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0008', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0009', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0010', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0011', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0012', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0013', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0014', N'Medium', N'Female', N'Morning');
-INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES (N'RES0015', N'Medium', N'Female', N'Morning');
+-- PREFERENCE (80 rows) --
+INSERT INTO booking.PREFERENCE (ReservationID, MassagePressure, TherapistGender, TimeOfDay) VALUES
+  (N'RES0001', N'Light', N'No preference', N'Evening'),
+  (N'RES0002', N'Light', N'No preference', N'Afternoon'),
+  (N'RES0003', N'Medium', N'Male', N'Afternoon'),
+  (N'RES0005', N'Light', N'Male', N'Afternoon'),
+  (N'RES0007', N'Light', N'Male', N'Afternoon'),
+  (N'RES0008', N'Medium', N'No preference', N'Afternoon'),
+  (N'RES0009', N'Medium', N'Male', N'Evening'),
+  (N'RES0010', N'Firm', N'No preference', N'Morning'),
+  (N'RES0011', N'Medium', N'Female', N'Evening'),
+  (N'RES0012', N'Firm', N'No preference', N'Afternoon'),
+  (N'RES0013', N'Medium', N'Female', N'Afternoon'),
+  (N'RES0014', N'Firm', N'No preference', N'Evening'),
+  (N'RES0015', N'Light', N'Female', N'Evening'),
+  (N'RES0016', N'Light', N'Female', N'Evening'),
+  (N'RES0017', N'Firm', N'Female', N'Morning'),
+  (N'RES0018', N'Light', N'No preference', N'Afternoon'),
+  (N'RES0019', N'Light', N'Male', N'Afternoon'),
+  (N'RES0020', N'Medium', N'No preference', N'Morning'),
+  (N'RES0021', N'Light', N'Female', N'Afternoon'),
+  (N'RES0022', N'Medium', N'Male', N'Afternoon'),
+  (N'RES0023', N'Firm', N'Male', N'Afternoon'),
+  (N'RES0024', N'Medium', N'Male', N'Afternoon'),
+  (N'RES0025', N'Medium', N'Female', N'Evening'),
+  (N'RES0027', N'Light', N'No preference', N'Evening'),
+  (N'RES0028', N'Firm', N'Male', N'Evening'),
+  (N'RES0030', N'Medium', N'Female', N'Afternoon'),
+  (N'RES0031', N'Light', N'No preference', N'Afternoon'),
+  (N'RES0032', N'Medium', N'No preference', N'Morning'),
+  (N'RES0033', N'Light', N'Male', N'Evening'),
+  (N'RES0035', N'Light', N'No preference', N'Afternoon'),
+  (N'RES0036', N'Light', N'No preference', N'Evening'),
+  (N'RES0037', N'Firm', N'Female', N'Afternoon'),
+  (N'RES0038', N'Firm', N'No preference', N'Morning'),
+  (N'RES0039', N'Firm', N'Male', N'Evening'),
+  (N'RES0040', N'Firm', N'No preference', N'Evening'),
+  (N'RES0042', N'Medium', N'No preference', N'Morning'),
+  (N'RES0043', N'Firm', N'Male', N'Afternoon'),
+  (N'RES0044', N'Light', N'Male', N'Afternoon'),
+  (N'RES0045', N'Medium', N'Female', N'Morning'),
+  (N'RES0046', N'Firm', N'No preference', N'Afternoon'),
+  (N'RES0047', N'Firm', N'No preference', N'Afternoon'),
+  (N'RES0048', N'Firm', N'Male', N'Evening'),
+  (N'RES0051', N'Light', N'Male', N'Afternoon'),
+  (N'RES0052', N'Light', N'Male', N'Evening'),
+  (N'RES0053', N'Light', N'Male', N'Afternoon'),
+  (N'RES0055', N'Firm', N'Female', N'Afternoon'),
+  (N'RES0056', N'Light', N'No preference', N'Morning'),
+  (N'RES0057', N'Medium', N'Female', N'Afternoon'),
+  (N'RES0058', N'Firm', N'No preference', N'Evening'),
+  (N'RES0061', N'Firm', N'Female', N'Evening'),
+  (N'RES0062', N'Medium', N'Female', N'Evening'),
+  (N'RES0063', N'Firm', N'Male', N'Evening'),
+  (N'RES0064', N'Firm', N'Female', N'Morning'),
+  (N'RES0065', N'Medium', N'No preference', N'Morning'),
+  (N'RES0066', N'Light', N'Male', N'Evening'),
+  (N'RES0067', N'Firm', N'Female', N'Afternoon'),
+  (N'RES0068', N'Firm', N'Female', N'Morning'),
+  (N'RES0069', N'Medium', N'Male', N'Afternoon'),
+  (N'RES0071', N'Firm', N'No preference', N'Morning'),
+  (N'RES0072', N'Firm', N'No preference', N'Morning'),
+  (N'RES0073', N'Firm', N'No preference', N'Morning'),
+  (N'RES0075', N'Medium', N'Female', N'Afternoon'),
+  (N'RES0076', N'Light', N'Female', N'Morning'),
+  (N'RES0077', N'Firm', N'Male', N'Evening'),
+  (N'RES0078', N'Light', N'Female', N'Morning'),
+  (N'RES0080', N'Medium', N'No preference', N'Evening'),
+  (N'RES0081', N'Firm', N'Male', N'Afternoon'),
+  (N'RES0082', N'Medium', N'No preference', N'Morning'),
+  (N'RES0083', N'Medium', N'No preference', N'Morning'),
+  (N'RES0086', N'Firm', N'No preference', N'Afternoon'),
+  (N'RES0087', N'Medium', N'Male', N'Morning'),
+  (N'RES0089', N'Light', N'No preference', N'Evening'),
+  (N'RES0090', N'Light', N'Male', N'Afternoon'),
+  (N'RES0092', N'Light', N'Female', N'Evening'),
+  (N'RES0093', N'Medium', N'Male', N'Morning'),
+  (N'RES0095', N'Medium', N'No preference', N'Evening'),
+  (N'RES0096', N'Medium', N'Male', N'Evening'),
+  (N'RES0097', N'Firm', N'Male', N'Afternoon'),
+  (N'RES0098', N'Firm', N'No preference', N'Afternoon'),
+  (N'RES0099', N'Firm', N'Male', N'Evening');
 GO
 
--- CENTMEMBERSHIP (6 rows) --
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000001', N'G000001', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000002', N'G000002', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000003', N'G000003', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000004', N'G000004', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000005', N'G000005', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
-INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES (N'M000006', N'G000006', '2026-01-01', '2026-12-31', 10.00, 10.00, 15.00, 0);
+-- CENTMEMBERSHIP (9 rows) --
+INSERT INTO booking.CENTMEMBERSHIP (MembershipID, GuestID, MembershipSDate, MembershipEDate, DiscountRate, RoomDiscount, ServiceDiscount, MinStayExempt) VALUES
+  (N'M000001', N'G000030', '2005-10-01', '2008-09-30', 10.00, 15.00, 10.00, 1),
+  (N'M000002', N'G000048', '2003-04-01', '2006-03-31', 10.00, 15.00, 10.00, 1),
+  (N'M000003', N'G000016', '2003-04-01', '2006-03-31', 10.00, 15.00, 10.00, 1),
+  (N'M000004', N'G000004', '2004-10-01', '2007-09-30', 10.00, 15.00, 10.00, 1),
+  (N'M000005', N'G000005', '2005-07-01', '2008-06-30', 10.00, 15.00, 10.00, 1),
+  (N'M000006', N'G000010', '2005-04-01', '2008-03-31', 10.00, 15.00, 10.00, 1),
+  (N'M000007', N'G000013', '2004-04-01', '2007-03-31', 10.00, 15.00, 10.00, 1),
+  (N'M000008', N'G000002', '2003-04-01', '2006-03-31', 10.00, 15.00, 10.00, 1),
+  (N'M000009', N'G000009', '2004-07-01', '2007-06-30', 10.00, 15.00, 10.00, 1);
 GO
 
 -- Verification: row counts --
-SELECT 'STAFF' AS TableName, COUNT(*) AS RowCount FROM staff.STAFF
+SELECT 'STAFF' AS TableName, COUNT(*) AS [RowCount] FROM staff.STAFF
 UNION ALL SELECT 'GUEST', COUNT(*) FROM booking.GUEST
+UNION ALL SELECT 'PROPERTY', COUNT(*) FROM property.PROPERTY
+UNION ALL SELECT 'PACKAGE', COUNT(*) FROM package.PACKAGE
+UNION ALL SELECT 'RESERVATION', COUNT(*) FROM booking.RESERVATION
+UNION ALL SELECT 'STAY', COUNT(*) FROM booking.STAY
+UNION ALL SELECT 'SERVICE', COUNT(*) FROM service.SERVICE
 UNION ALL SELECT 'SERVICEAPPOINTMENT', COUNT(*) FROM service.SERVICEAPPOINTMENT
-UNION ALL SELECT 'SERVICE', COUNT(*) FROM service.SERVICE;
+UNION ALL SELECT 'GUESTFOLIO', COUNT(*) FROM billing.GUESTFOLIO
+UNION ALL SELECT 'TRANSACTION', COUNT(*) FROM billing.[TRANSACTION];
 GO
