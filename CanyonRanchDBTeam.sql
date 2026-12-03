@@ -1,5 +1,5 @@
 -- =============================================================
--- Canyon Ranch 2026 — SQL Server Full Schema
+-- Canyon Ranch 2026 â€” SQL Server Full Schema
 -- Microsoft SQL Server / SSMS
 -- =============================================================
 
@@ -243,7 +243,7 @@ CREATE TABLE package.SERVICEVOUCHER (
 -- ---------------------------------------------------------------
 -- ON DELETE NO ACTION / ON UPDATE CASCADE (GuestID, PropertyID, StaffID):
 -- ON DELETE NO ACTION / ON UPDATE CASCADE (GuestID, PropertyID, StaffID):
---   A stay is a core business transaction — deleting a guest,
+--   A stay is a core business transaction â€” deleting a guest,
 --   property, or coordinator while stay records exist is blocked
 --   (NO ACTION) to preserve operational and billing history.
 -- ON DELETE SET NULL / ON UPDATE CASCADE (PackageID):
@@ -470,7 +470,7 @@ CREATE TABLE billing.PAYS (
 );
 
 -- ---------------------------------------------------------------
--- 23. QUESTIONNAIRE (Regular entity — standalone with own PK)
+-- 23. QUESTIONNAIRE (Regular entity â€” standalone with own PK)
 -- ---------------------------------------------------------------
 CREATE TABLE booking.QUESTIONNAIRE (
   QuestionnaireID  NCHAR(7) NOT NULL,
@@ -480,7 +480,7 @@ CREATE TABLE booking.QUESTIONNAIRE (
 );
 
 -- ---------------------------------------------------------------
--- 24. HEALTHDATA (Associative entity — links QUESTIONNAIRE to RESERVATION)
+-- 24. HEALTHDATA (Associative entity â€” links QUESTIONNAIRE to RESERVATION)
 -- ---------------------------------------------------------------
 -- ON DELETE NO ACTION / ON UPDATE CASCADE (both FKs):
 --   Health data is a medical record that must not be silently
@@ -534,7 +534,7 @@ GO
 
 -- Index on STAY.GuestID
 -- Justification: Guest lookup is the entry point for nearly every
--- front-desk operation — "find all stays for this guest." GuestID
+-- front-desk operation â€” "find all stays for this guest." GuestID
 -- appears as a FK filter in STAY, GUESTFOLIO, and TRANSACTION queries.
 -- Indexing it on STAY avoids full table scans when retrieving a
 -- guest's stay history.
@@ -559,7 +559,7 @@ GO
 --   current or most recent stay without writing multi-table joins.
 --   This view surfaces guest identity, stay dates and property,
 --   every service appointment with its status and medical alert flag,
---   and the guest's service preferences — all in one place. It enables
+--   and the guest's service preferences â€” all in one place. It enables
 --   coordinators to quickly review a guest's schedule, flag medical
 --   alerts before appointments, and check preference notes without
 --   navigating multiple screens or tables.
@@ -595,7 +595,7 @@ SELECT
     LEFT JOIN booking.PREFERENCE  AS pref ON r.ReservationID = pref.ReservationID;
 GO
 
--- Sample query — retrieve full detail for a specific guest's most recent stay:
+-- Sample query â€” retrieve full detail for a specific guest's most recent stay:
 -- SELECT *
 -- FROM booking.vw_GuestStayDetail
 -- WHERE GuestID = N'G000001'
@@ -632,7 +632,7 @@ GROUP BY
   DATEPART(HOUR, sa.ScheduledDateTime);
 GO
 
--- Sample query — find peak hours for each category at each property,
+-- Sample query â€” find peak hours for each category at each property,
 -- ordered to surface the busiest slots first:
 -- SELECT *
 -- FROM service.vw_ServiceUtilizationByHour

@@ -1,6 +1,7 @@
 -- =============================================================
--- Canyon Ranch 2026 — SQL Server Full Schema
--- Microsoft SQL Server / SSMS
+-- Canyon Ranch - Relational Database (SQL Server / SSMS)
+-- Physical schema: 8 schemas, 26 tables, constraints, 3 indexes
+-- and 2 views. Run this script first, then CanyonRanchSampleData.sql.
 -- =============================================================
 
 CREATE DATABASE CanyonRanchDB;
@@ -31,6 +32,9 @@ GO
 
 -- =============================================================
 -- TABLES
+-- Tables are created in dependency order. Every foreign key has
+-- an explicit ON DELETE / ON UPDATE rule, with the reason given
+-- in the comment above the table.
 -- =============================================================
 
 -- ---------------------------------------------------------------
@@ -43,7 +47,11 @@ CREATE TABLE staff.STAFF (
   HireDate         DATE         NOT NULL,
   EmploymentStatus NVARCHAR(25) NOT NULL,
   Role             NVARCHAR(25) NOT NULL,
-  PRIMARY KEY (StaffID)
+  PRIMARY KEY (StaffID),
+  CONSTRAINT CK_Staff_EmploymentStatus
+    CHECK (EmploymentStatus IN (N'Full-time', N'Part-time', N'On call')),
+  CONSTRAINT CK_Staff_Role
+    CHECK (Role IN (N'Therapist', N'Physician', N'Trainer', N'Coordinator'))
 );
 
 -- ---------------------------------------------------------------
@@ -67,6 +75,10 @@ CREATE TABLE staff.PGCOORDINATOR (
 -- ---------------------------------------------------------------
 -- 3. GUEST (no dependencies)
 -- ---------------------------------------------------------------
+-- A guest can exist before making any reservation. E-mail is the
+-- natural alternate key used to find a returning guest, so it is
+-- UNIQUE. No_Of_Visits counts lifetime visits.
+-- ---------------------------------------------------------------
 CREATE TABLE booking.GUEST (
   GuestID       NCHAR(7)     NOT NULL,
   FirstName     NVARCHAR(25) NOT NULL,
@@ -78,9 +90,14 @@ CREATE TABLE booking.GUEST (
   City          NVARCHAR(25) NOT NULL,
   State         NVARCHAR(25) NOT NULL,
   ZipCode       NCHAR(20)    NOT NULL,
-  No_Of_Visits  INT          NOT NULL,
+  No_Of_Visits  INT          NOT NULL DEFAULT 0,
   IsFirstTime   BIT          NOT NULL DEFAULT 0,
-  PRIMARY KEY (GuestID)
+  PRIMARY KEY (GuestID),
+  CONSTRAINT UQ_Guest_Email UNIQUE (Email),
+  CONSTRAINT CK_Guest_Gender
+    CHECK (Gender IN (N'Female', N'Male', N'Other', N'Not stated')),
+  CONSTRAINT CK_Guest_Visits CHECK (No_Of_Visits >= 0),
+  CONSTRAINT CK_Guest_FirstTime CHECK (IsFirstTime = 0 OR No_Of_Visits <= 1)
 );
 
 
@@ -105,10 +122,10 @@ CREATE TABLE booking.GUEST_PHONENO (
 -- ---------------------------------------------------------------
 -- 5. RESERVATION (depends on: PGCOORDINATOR and GUEST)
 -- ---------------------------------------------------------------
--- ON DELETE NO ACTION / ON UPDATE CASCADE:
---   A reservation must always have a Guest and an assigned coordinator.
---   Deleting a coordinator and Guest should be blocked (NO ACTION) while
---   active reservations exist. StaffID and GuestID updates cascade through.
+-- ON DELETE NO ACTION / ON UPDATE CASCADE (both FKs):
+--   A reservation must always have a guest and an assigned
+--   coordinator. Deleting either while reservations exist is
+--   blocked (NO ACTION). GuestID and StaffID corrections cascade.
 -- ---------------------------------------------------------------
 CREATE TABLE booking.RESERVATION (
   ReservationID   NCHAR(7)     NOT NULL,
@@ -119,14 +136,17 @@ CREATE TABLE booking.RESERVATION (
   PropertyType    NVARCHAR(25),
   RoomType        NVARCHAR(25),
   StaffID         NCHAR(7)     NOT NULL,
-  GuestID       NCHAR(7)       NOT NULL,
+  GuestID         NCHAR(7)     NOT NULL,
   PRIMARY KEY (ReservationID),
-  FOREIGN KEY (GuestID) REFERENCES booking.Guest(GuestID)
+  FOREIGN KEY (GuestID) REFERENCES booking.GUEST(GuestID)
     ON DELETE NO ACTION
     ON UPDATE CASCADE,
   FOREIGN KEY (StaffID) REFERENCES staff.PGCOORDINATOR(StaffID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Reservation_Dates CHECK (DepartureDate > ArrivalDate),
+  CONSTRAINT CK_Reservation_PropertyType
+    CHECK (PropertyType IN (N'Destination', N'SpaClub'))
 );
 
 
@@ -137,6 +157,8 @@ CREATE TABLE booking.RESERVATION (
 --   Membership records have financial and discount history value.
 --   Deleting a guest while membership records exist is blocked
 --   (NO ACTION) to preserve audit trails. ID updates cascade.
+--   Discounts are percentages; MinStayExempt is 1 when the member
+--   is exempt from the minimum-stay rule.
 -- ---------------------------------------------------------------
 CREATE TABLE booking.CENTMEMBERSHIP (
   MembershipID    NCHAR(7)     NOT NULL,
@@ -146,11 +168,17 @@ CREATE TABLE booking.CENTMEMBERSHIP (
   DiscountRate    DECIMAL(5,2) NOT NULL,
   RoomDiscount    DECIMAL(5,2) NOT NULL,
   ServiceDiscount DECIMAL(5,2) NOT NULL,
-  MinStayExempt   INT          NOT NULL,
+  MinStayExempt   INT          NOT NULL DEFAULT 0,
   PRIMARY KEY (MembershipID, GuestID),
   FOREIGN KEY (GuestID) REFERENCES booking.GUEST(GuestID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Membership_Dates CHECK (MembershipEDate > MembershipSDate),
+  CONSTRAINT CK_Membership_Discounts
+    CHECK (DiscountRate BETWEEN 0 AND 100
+       AND RoomDiscount BETWEEN 0 AND 100
+       AND ServiceDiscount BETWEEN 0 AND 100),
+  CONSTRAINT CK_Membership_MinStayExempt CHECK (MinStayExempt IN (0, 1))
 );
 
 -- ---------------------------------------------------------------
@@ -161,7 +189,9 @@ CREATE TABLE property.PROPERTY (
   PropertyName NVARCHAR(25) NOT NULL,
   Location     NVARCHAR(25) NOT NULL,
   PropertyType NVARCHAR(25) NOT NULL,
-  PRIMARY KEY (PropertyID)
+  PRIMARY KEY (PropertyID),
+  CONSTRAINT UQ_Property_Name UNIQUE (PropertyName),
+  CONSTRAINT CK_Property_Type CHECK (PropertyType IN (N'Destination', N'SpaClub'))
 );
 
 -- ---------------------------------------------------------------
@@ -170,7 +200,8 @@ CREATE TABLE property.PROPERTY (
 -- ON DELETE NO ACTION / ON UPDATE CASCADE:
 --   Rooms cannot exist without a property. Deleting a property
 --   that still has rooms is blocked (NO ACTION). PropertyID
---   corrections cascade to all room records.
+--   corrections cascade to all room records. A room number is
+--   unique within its property.
 -- ---------------------------------------------------------------
 CREATE TABLE property.ROOM (
   RoomID     NCHAR(7)      NOT NULL,
@@ -182,7 +213,10 @@ CREATE TABLE property.ROOM (
   PRIMARY KEY (RoomID),
   FOREIGN KEY (PropertyID) REFERENCES property.PROPERTY(PropertyID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT UQ_Room_PropertyRoomNo UNIQUE (PropertyID, RoomNo),
+  CONSTRAINT CK_Room_Capacity CHECK (Capacity > 0),
+  CONSTRAINT CK_Room_BaseRate CHECK (BaseRate >= 0)
 );
 
 -- ---------------------------------------------------------------
@@ -202,7 +236,8 @@ CREATE TABLE property.DEPARTMENT (
   PRIMARY KEY (DepartmentID),
   FOREIGN KEY (PropertyID) REFERENCES property.PROPERTY(PropertyID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Department_Budget CHECK (DeptBudget >= 0)
 );
 
 -- ---------------------------------------------------------------
@@ -215,7 +250,12 @@ CREATE TABLE package.PACKAGE (
   RoomType    NVARCHAR(25),
   NoOfNights  INT,
   PartySize   INT,
-  PRIMARY KEY (PackageID)
+  PRIMARY KEY (PackageID),
+  CONSTRAINT UQ_Package_Name UNIQUE (PackageName),
+  CONSTRAINT CK_Package_Season
+    CHECK (Season IN (N'Winter', N'Spring', N'Summer', N'Autumn')),
+  CONSTRAINT CK_Package_Nights CHECK (NoOfNights > 0),
+  CONSTRAINT CK_Package_PartySize CHECK (PartySize > 0)
 );
 
 -- ---------------------------------------------------------------
@@ -224,7 +264,9 @@ CREATE TABLE package.PACKAGE (
 -- ON DELETE CASCADE / ON UPDATE CASCADE:
 --   Vouchers are part of a package definition. If a package is
 --   retired and deleted, its vouchers have no standalone value
---   and should be removed (CASCADE).
+--   and should be removed (CASCADE). A voucher is either a dollar
+--   allowance or a service-count allowance, so at least one of
+--   the two must be present.
 -- ---------------------------------------------------------------
 CREATE TABLE package.SERVICEVOUCHER (
   VoucherType           NCHAR(7)     NOT NULL,
@@ -234,21 +276,30 @@ CREATE TABLE package.SERVICEVOUCHER (
   PRIMARY KEY (VoucherType, PackageID),
   FOREIGN KEY (PackageID) REFERENCES package.PACKAGE(PackageID)
     ON DELETE CASCADE
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Voucher_HasAllowance
+    CHECK (DollarAllowance IS NOT NULL OR ServiceCountAllowance IS NOT NULL),
+  CONSTRAINT CK_Voucher_DollarAllowance CHECK (DollarAllowance >= 0),
+  CONSTRAINT CK_Voucher_CountAllowance CHECK (ServiceCountAllowance >= 0)
 );
 
 -- ---------------------------------------------------------------
 -- 12. STAY (depends on: GUEST, PROPERTY, PACKAGE, PGCOORDINATOR)
 -- ---------------------------------------------------------------
--- ON DELETE NO ACTION / ON UPDATE CASCADE (GuestID, PropertyID, StaffID):
--- ON DELETE NO ACTION / ON UPDATE CASCADE (GuestID, PropertyID, StaffID):
---   A stay is a core business transaction — deleting a guest,
---   property, or coordinator while stay records exist is blocked
---   (NO ACTION) to preserve operational and billing history.
+-- ON DELETE NO ACTION / ON UPDATE CASCADE (GuestID, PropertyID):
+--   A stay is a core business transaction. Deleting a guest or a
+--   property while stay records exist is blocked (NO ACTION) to
+--   preserve operational and billing history. ID corrections
+--   cascade.
 -- ON DELETE SET NULL / ON UPDATE CASCADE (PackageID):
 --   Package is optional on a stay. If a package is removed from
 --   the system, the stay record is retained but PackageID is
 --   cleared (SET NULL) rather than losing the stay history.
+-- ON DELETE NO ACTION / ON UPDATE NO ACTION (StaffID):
+--   Deleting a coordinator with stays is blocked. A change to a
+--   coordinator's StaffID is not cascaded into past stays either;
+--   it has to be made deliberately, which also keeps STAY and the
+--   folio lines below it out of the STAFF -> PGCOORDINATOR chain.
 -- ---------------------------------------------------------------
 CREATE TABLE booking.STAY (
   StayID        NCHAR(7) NOT NULL,
@@ -271,7 +322,9 @@ CREATE TABLE booking.STAY (
     ON UPDATE CASCADE,
   FOREIGN KEY (StaffID)    REFERENCES staff.PGCOORDINATOR(StaffID)
     ON DELETE NO ACTION
-    ON UPDATE NO ACTION    -- NO ACTION avoids cascade cycle via PGCOORDINATOR -> STAFF
+    ON UPDATE NO ACTION,
+  CONSTRAINT CK_Stay_Dates CHECK (DepartureDate > ArrivalDate),
+  CONSTRAINT CK_Stay_PartySize CHECK (PartySize > 0)
 );
 
 -- ---------------------------------------------------------------
@@ -280,7 +333,8 @@ CREATE TABLE booking.STAY (
 CREATE TABLE service.SERVICECATEGORY (
   CategoryID   NCHAR(7)     NOT NULL,
   CategoryName NVARCHAR(25) NOT NULL,
-  PRIMARY KEY (CategoryID)
+  PRIMARY KEY (CategoryID),
+  CONSTRAINT UQ_ServiceCategory_Name UNIQUE (CategoryName)
 );
 
 -- ---------------------------------------------------------------
@@ -291,7 +345,7 @@ CREATE TABLE service.SERVICECATEGORY (
 --   category removes its subcategory entries as well (CASCADE).
 -- ---------------------------------------------------------------
 CREATE TABLE service.SERVICECATEGORY_SUBCATEGORY (
-  CategoryID  NCHAR(7) NOT NULL,
+  CategoryID  NCHAR(7)     NOT NULL,
   SubCategory NVARCHAR(25) NOT NULL,
   PRIMARY KEY (CategoryID, SubCategory),
   FOREIGN KEY (CategoryID) REFERENCES service.SERVICECATEGORY(CategoryID)
@@ -305,7 +359,8 @@ CREATE TABLE service.SERVICECATEGORY_SUBCATEGORY (
 -- ON DELETE NO ACTION / ON UPDATE CASCADE:
 --   Services are linked to categories for classification. Deleting
 --   a category that still has services is blocked (NO ACTION) to
---   avoid orphaned service records.
+--   avoid orphaned service records. A complimentary service
+--   (lecture, class, outdoor activity) is free by definition.
 -- ---------------------------------------------------------------
 CREATE TABLE service.SERVICE (
   ServiceID       NCHAR(7)      NOT NULL,
@@ -318,17 +373,23 @@ CREATE TABLE service.SERVICE (
   PRIMARY KEY (ServiceID),
   FOREIGN KEY (CategoryID) REFERENCES service.SERVICECATEGORY(CategoryID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT UQ_Service_Name UNIQUE (ServiceName),
+  CONSTRAINT CK_Service_Duration CHECK (DurationMinutes > 0),
+  CONSTRAINT CK_Service_Price CHECK (StandardPrice >= 0),
+  CONSTRAINT CK_Service_ComplimentaryIsFree
+    CHECK (IsComplimentary = 0 OR StandardPrice = 0)
 );
 
 
 -- ---------------------------------------------------------------
 -- 16. DELIVERS (depends on: STAFF, SERVICE)
 -- ---------------------------------------------------------------
--- ON DELETE CASCADE / ON UPDATE CASCADE (both FKs):
---   A qualification record has no meaning without both the staff
---   member and the service it references. If either is removed,
---   the qualification record is removed too (CASCADE).
+-- ON DELETE NO ACTION / ON UPDATE CASCADE (both FKs):
+--   DELIVERS records which services a staff member is qualified to
+--   deliver. A staff member or service that still has qualification
+--   records cannot be deleted (NO ACTION), so qualifications are
+--   reviewed before anyone is removed. ID corrections cascade.
 -- ---------------------------------------------------------------
 CREATE TABLE service.DELIVERS (
   StaffID   NCHAR(7) NOT NULL,
@@ -346,18 +407,21 @@ CREATE TABLE service.DELIVERS (
 -- ---------------------------------------------------------------
 -- 17. SERVICEAPPOINTMENT (depends on: STAY, SERVICE, STAFF)
 -- ---------------------------------------------------------------
--- ON DELETE NO ACTION / ON UPDATE CASCADE (all FKs):
+-- ON DELETE NO ACTION / ON UPDATE NO ACTION (all FKs):
 --   Appointment records are billing and medical history. Deleting
 --   a stay, service, or staff member while appointments exist is
---   blocked (NO ACTION). All ID corrections cascade through.
+--   blocked (NO ACTION). Key changes are not cascaded into this
+--   history either; they have to be made deliberately.
+-- AppointmentID is a surrogate IDENTITY key. Status follows the
+-- appointment life cycle in the case.
 -- ---------------------------------------------------------------
 CREATE TABLE service.SERVICEAPPOINTMENT (
-  AppointmentID INT NOT NULL IDENTITY(1,1),
+  AppointmentID     INT          NOT NULL IDENTITY(1,1),
   StayID            NCHAR(7)     NOT NULL,
   ServiceID         NCHAR(7)     NOT NULL,
   StaffID           NCHAR(7)     NOT NULL,
   ScheduledDateTime DATETIME     NOT NULL,
-  Status            NVARCHAR(25),
+  Status            NVARCHAR(25) DEFAULT N'Scheduled',
   MedicalAlertFlag  BIT          NOT NULL DEFAULT 0,
   PRIMARY KEY (AppointmentID),
   FOREIGN KEY (StayID)    REFERENCES booking.STAY(StayID)
@@ -368,7 +432,9 @@ CREATE TABLE service.SERVICEAPPOINTMENT (
     ON UPDATE NO ACTION,
   FOREIGN KEY (StaffID)   REFERENCES staff.STAFF(StaffID)
     ON DELETE NO ACTION
-    ON UPDATE NO ACTION
+    ON UPDATE NO ACTION,
+  CONSTRAINT CK_Appointment_Status
+    CHECK (Status IN (N'Scheduled', N'Completed', N'Cancelled', N'No-show'))
 );
 
 -- ---------------------------------------------------------------
@@ -379,16 +445,18 @@ CREATE TABLE products.PRODUCTS (
   ProductName NVARCHAR(25)  NOT NULL,
   Category    NVARCHAR(25),
   UnitPrice   DECIMAL(10,2) NOT NULL,
-  PRIMARY KEY (ProductID)
+  PRIMARY KEY (ProductID),
+  CONSTRAINT UQ_Products_Name UNIQUE (ProductName),
+  CONSTRAINT CK_Products_UnitPrice CHECK (UnitPrice >= 0)
 );
 
 -- ---------------------------------------------------------------
 -- 19. ACTIVITY (depends on: PROPERTY)
 -- ---------------------------------------------------------------
 -- ON DELETE NO ACTION / ON UPDATE CASCADE:
---   Activities are hosted within a property. Deleting a property record while
---   activity records exist is blocked (NO ACTION) to preserve the
---   guest's activity history. PropertyID updates cascade.
+--   Activities are hosted within a property. Deleting a property
+--   while activity records exist is blocked (NO ACTION) to preserve
+--   the guests' activity history. PropertyID updates cascade.
 -- ---------------------------------------------------------------
 CREATE TABLE activity.ACTIVITY (
   ActivityID        NCHAR(7)     NOT NULL,
@@ -397,15 +465,16 @@ CREATE TABLE activity.ACTIVITY (
   MaxCapacity       INT          NOT NULL,
   Location          NVARCHAR(25),
   Instructor        NVARCHAR(25),
-  PropertyID            NCHAR(7)     NOT NULL,
+  PropertyID        NCHAR(7)     NOT NULL,
   PRIMARY KEY (ActivityID),
-  FOREIGN KEY (PropertyID) REFERENCES property.Property(PropertyID)
+  FOREIGN KEY (PropertyID) REFERENCES property.PROPERTY(PropertyID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Activity_Capacity CHECK (MaxCapacity > 0)
 );
 
 -- ---------------------------------------------------------------
--- 20. ACTIVITYATTENDANCE (depends on: ACTIVITY,GUEST)
+-- 20. ACTIVITYATTENDANCE (depends on: ACTIVITY, GUEST)
 -- ---------------------------------------------------------------
 -- ON DELETE CASCADE / ON UPDATE CASCADE (ActivityID):
 --   Attendance records belong entirely to an activity. If the
@@ -413,7 +482,7 @@ CREATE TABLE activity.ACTIVITY (
 --   removed automatically (CASCADE).
 -- ON DELETE NO ACTION / ON UPDATE NO ACTION (GuestID):
 --   A guest record must not be deleted while attendance records
---   reference it — block deletion (NO ACTION) to preserve the
+--   reference it; block deletion (NO ACTION) to preserve the
 --   guest's activity history.
 -- ---------------------------------------------------------------
 CREATE TABLE activity.ACTIVITYATTENDANCE (
@@ -428,7 +497,11 @@ CREATE TABLE activity.ACTIVITYATTENDANCE (
     ON UPDATE CASCADE,
   FOREIGN KEY (GuestID) REFERENCES booking.GUEST(GuestID)
     ON DELETE NO ACTION
-    ON UPDATE NO ACTION
+    ON UPDATE NO ACTION,
+  CONSTRAINT CK_Attendance_Status
+    CHECK (AttendanceStatus IN (N'Registered', N'Attended', N'No-show')),
+  CONSTRAINT CK_Attendance_Times
+    CHECK (CheckOutTime IS NULL OR CheckInTime IS NULL OR CheckOutTime >= CheckInTime)
 );
 
 
@@ -442,6 +515,8 @@ CREATE TABLE activity.ACTIVITYATTENDANCE (
 --   ProductID is optional. If a product is removed from the
 --   catalogue, the folio charge record is kept but the product
 --   reference is cleared (SET NULL).
+-- Each row is one folio line: a package or room charge, a service
+-- charge, or a product purchase.
 -- ---------------------------------------------------------------
 CREATE TABLE billing.GUESTFOLIO (
   FolioID         NCHAR(7)      NOT NULL,
@@ -457,7 +532,12 @@ CREATE TABLE billing.GUESTFOLIO (
     ON UPDATE CASCADE,
   FOREIGN KEY (ProductID) REFERENCES products.PRODUCTS(ProductID)
     ON DELETE SET NULL
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Folio_Amount CHECK (Amount >= 0),
+  CONSTRAINT CK_Folio_PaymentMethod
+    CHECK (PaymentMethod IN (N'Credit Card', N'Check', N'Corporate Billing')),
+  CONSTRAINT CK_Folio_TransactionType
+    CHECK (TransactionType IN (N'Package', N'Room', N'Service', N'Product', N'Tax'))
 );
 
 -- ---------------------------------------------------------------
@@ -475,16 +555,21 @@ CREATE TABLE billing.[TRANSACTION] (
   PRIMARY KEY (TransactionID),
   FOREIGN KEY (GuestID) REFERENCES booking.GUEST(GuestID)
     ON DELETE NO ACTION
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Transaction_Status
+    CHECK (TransactionStatus IN (N'Pending', N'Settled', N'Refunded'))
 );
 
 -- ---------------------------------------------------------------
 -- 23. PAYS (depends on: TRANSACTION, GUESTFOLIO)
 -- ---------------------------------------------------------------
--- ON DELETE NO ACTION / ON UPDATE CASCADE (both FKs):
+-- ON DELETE NO ACTION / ON UPDATE NO ACTION (both FKs):
 --   Payment linkage records must not be silently removed. Deleting
---   a transaction or folio while a PAYS record exists is blocked
---   (NO ACTION). ID corrections cascade.
+--   a transaction or folio line while a PAYS record exists is
+--   blocked (NO ACTION). Updates are NO ACTION because both parents
+--   already receive cascades that start at GUEST (through
+--   TRANSACTION and through STAY -> GUESTFOLIO); SQL Server rejects
+--   two cascading paths from the same table into PAYS.
 -- ---------------------------------------------------------------
 CREATE TABLE billing.PAYS (
   TransactionID NCHAR(7) NOT NULL,
@@ -499,7 +584,7 @@ CREATE TABLE billing.PAYS (
 );
 
 -- ---------------------------------------------------------------
--- 24. QUESTIONNAIRE (Regular entity — standalone with own PK)
+-- 24. QUESTIONNAIRE (regular entity, standalone with its own PK)
 -- ---------------------------------------------------------------
 CREATE TABLE booking.QUESTIONNAIRE (
   QuestionnaireID  NCHAR(7) NOT NULL,
@@ -509,7 +594,7 @@ CREATE TABLE booking.QUESTIONNAIRE (
 );
 
 -- ---------------------------------------------------------------
--- 25. HEALTHDATA (Associative entity — links QUESTIONNAIRE to RESERVATION)
+-- 25. HEALTHDATA (associative entity: links QUESTIONNAIRE to RESERVATION)
 -- ---------------------------------------------------------------
 -- ON DELETE NO ACTION / ON UPDATE CASCADE (both FKs):
 --   Health data is a medical record that must not be silently
@@ -544,7 +629,13 @@ CREATE TABLE booking.PREFERENCE (
   PRIMARY KEY (ReservationID),
   FOREIGN KEY (ReservationID) REFERENCES booking.RESERVATION(ReservationID)
     ON DELETE CASCADE
-    ON UPDATE CASCADE
+    ON UPDATE CASCADE,
+  CONSTRAINT CK_Preference_Pressure
+    CHECK (MassagePressure IN (N'Light', N'Medium', N'Firm')),
+  CONSTRAINT CK_Preference_TherapistGender
+    CHECK (TherapistGender IN (N'Female', N'Male', N'No preference')),
+  CONSTRAINT CK_Preference_TimeOfDay
+    CHECK (TimeOfDay IN (N'Morning', N'Afternoon', N'Evening'))
 );
 
 -- =============================================================
@@ -555,7 +646,7 @@ CREATE TABLE booking.PREFERENCE (
 -- Justification: The most common operational query is "what appointments
 -- are scheduled today / this week?" Coordinators and therapists filter
 -- appointments by date/time constantly. A non-clustered index on
--- ScheduledDateTime dramatically speeds up these range scans without
+-- ScheduledDateTime speeds up these range scans without
 -- affecting the clustered primary key on AppointmentID.
 CREATE NONCLUSTERED INDEX IX_ServiceAppointment_ScheduledDateTime
   ON service.SERVICEAPPOINTMENT (ScheduledDateTime);
@@ -563,10 +654,10 @@ GO
 
 -- Index on STAY.GuestID
 -- Justification: Guest lookup is the entry point for nearly every
--- front-desk operation — "find all stays for this guest." GuestID
--- appears as a FK filter in STAY, GUESTFOLIO, and TRANSACTION queries.
--- Indexing it on STAY avoids full table scans when retrieving a
--- guest's stay history.
+-- front-desk operation: "find all stays for this guest." Indexing
+-- GuestID on STAY avoids full table scans when retrieving a guest's
+-- stay history, and it supports the joins from GUEST to STAY used by
+-- the billing and appointment queries.
 CREATE NONCLUSTERED INDEX IX_Stay_GuestID
   ON booking.STAY (GuestID);
 GO
@@ -584,22 +675,32 @@ GO
 -- VIEW 1 (Operational): vw_GuestStayDetail
 -- =============================================================
 -- Business value:
---   Program coordinators need a single, readable summary of a guest's
---   current or most recent stay without writing multi-table joins.
---   This view surfaces guest identity, stay dates and property,
---   every service appointment with its status and medical alert flag,
---   and the guest's service preferences — all in one place. It enables
---   coordinators to quickly review a guest's schedule, flag medical
---   alerts before appointments, and check preference notes without
---   navigating multiple screens or tables.
--- Joins: booking.GUEST, booking.STAY, service.SERVICEAPPOINTMENT,
---        service.SERVICE, booking.RESERVATION, booking.PREFERENCE
+--   Program coordinators need a single, readable summary of each
+--   guest's current or most recent stay without writing multi-table
+--   joins. The view returns one row per appointment on that stay
+--   (or one row for a stay with no appointments yet), with the
+--   guest's identity, stay dates and property, each appointment's
+--   service, status and medical alert flag, the health questionnaire
+--   flags, and the guest's service preferences.
+--
+-- How it avoids duplicate rows:
+--   * Only the most recent stay per guest is kept (ROW_NUMBER over
+--     ArrivalDate DESC).
+--   * STAY has no ReservationID column, so the reservation behind a
+--     stay is matched on the same guest and arrival date. Without the
+--     date match, a guest with several reservations would see every
+--     appointment repeated once per reservation, with preferences
+--     from the wrong booking.
+--   * Questionnaire flags are rolled up to one row per reservation
+--     before they are joined.
+-- Joins: GUEST, STAY, PROPERTY, SERVICEAPPOINTMENT, SERVICE,
+--        RESERVATION, PREFERENCE, HEALTHDATA, QUESTIONNAIRE
 -- =============================================================
 CREATE VIEW booking.vw_GuestStayDetail AS
 SELECT
   g.GuestID,
-  g.FirstName                              AS GuestFirstName,
-  g.LastName                               AS GuestLastName,
+  g.FirstName                                  AS GuestFirstName,
+  g.LastName                                   AS GuestLastName,
   g.Email,
   s.StayID,
   s.ArrivalDate,
@@ -607,28 +708,48 @@ SELECT
   s.PartySize,
   prop.PropertyName,
   sa.AppointmentID,
-  sa.ScheduledDateTime                     AS AppointmentDateTime,
+  sa.ScheduledDateTime                         AS AppointmentDateTime,
   svc.ServiceName,
-  sa.Status                                AS AppointmentStatus,
+  sa.Status                                    AS AppointmentStatus,
   sa.MedicalAlertFlag,
+  CAST(ISNULL(hq.AnyRecentSurgery, 0) AS BIT)  AS ReportedRecentSurgery,
+  CAST(ISNULL(hq.IsPregnant, 0) AS BIT)        AS ReportedPregnancy,
   pref.MassagePressure,
   pref.TherapistGender,
   pref.TimeOfDay
-    FROM booking.GUEST                     AS g
-    INNER JOIN booking.STAY                AS s    ON g.GuestID       = s.GuestID
-    INNER JOIN property.PROPERTY           AS prop ON s.PropertyID    = prop.PropertyID
-    INNER JOIN service.SERVICEAPPOINTMENT  AS sa   ON s.StayID          = sa.StayID
-    INNER JOIN service.SERVICE             AS svc  ON sa.ServiceID    = svc.ServiceID
-    INNER JOIN booking.RESERVATION         AS r    ON r.GuestID       = g.GuestID
-    LEFT JOIN booking.PREFERENCE           AS pref ON r.ReservationID = pref.ReservationID;
+FROM booking.GUEST AS g
+INNER JOIN (
+    SELECT st.StayID, st.GuestID, st.PropertyID, st.ArrivalDate,
+           st.DepartureDate, st.PartySize,
+           ROW_NUMBER() OVER (PARTITION BY st.GuestID
+                              ORDER BY st.ArrivalDate DESC, st.StayID DESC) AS StayRank
+    FROM booking.STAY AS st
+) AS s
+  ON s.GuestID = g.GuestID
+ AND s.StayRank = 1
+INNER JOIN property.PROPERTY            AS prop ON prop.PropertyID = s.PropertyID
+LEFT JOIN service.SERVICEAPPOINTMENT    AS sa   ON sa.StayID       = s.StayID
+LEFT JOIN service.SERVICE               AS svc  ON svc.ServiceID   = sa.ServiceID
+LEFT JOIN booking.RESERVATION           AS r    ON r.GuestID       = s.GuestID
+                                               AND r.ArrivalDate   = s.ArrivalDate
+LEFT JOIN booking.PREFERENCE            AS pref ON pref.ReservationID = r.ReservationID
+LEFT JOIN (
+    SELECT hd.ReservationID,
+           MAX(CAST(q.AnyRecentSurgery AS TINYINT)) AS AnyRecentSurgery,
+           MAX(CAST(q.IsPregnant AS TINYINT))       AS IsPregnant
+    FROM booking.HEALTHDATA AS hd
+    INNER JOIN booking.QUESTIONNAIRE AS q ON q.QuestionnaireID = hd.QuestionnaireID
+    GROUP BY hd.ReservationID
+) AS hq
+  ON hq.ReservationID = r.ReservationID;
 GO
- 
--- Sample query — retrieve full detail for a specific guest's most recent stay:
+
+-- Sample query: the coordinator's schedule for one guest's most recent stay
 -- SELECT *
 -- FROM booking.vw_GuestStayDetail
 -- WHERE GuestID = N'G000001'
--- ORDER BY ArrivalDate DESC;
- 
+-- ORDER BY AppointmentDateTime;
+
 -- =============================================================
 -- VIEW 2 (Analytical): vw_ServiceUtilizationByHour
 -- =============================================================
@@ -638,8 +759,10 @@ GO
 --   room allocation, and promotional offers. This view aggregates
 --   appointment counts by service category, property, and hour of
 --   day, making it easy to identify high-demand windows (e.g.
---   "Massage bookings spike at 10am at Tucson") and quiet periods
+--   "Spa bookings peak at 10am at Tucson") and quiet periods
 --   where capacity could be filled with promotions or discounts.
+--   Cancelled appointments are left out because they used no
+--   capacity.
 -- Aggregate: COUNT on AppointmentID grouped by category, property,
 --            and extracted hour of ScheduledDateTime.
 -- =============================================================
@@ -649,19 +772,20 @@ SELECT
   prop.PropertyName,
   DATEPART(HOUR, sa.ScheduledDateTime)     AS HourOfDay,
   COUNT(sa.AppointmentID)                  AS AppointmentCount
-    FROM service.SERVICEAPPOINTMENT  AS sa
-    INNER JOIN booking.STAY                AS s    ON sa.StayID     = s.StayID
-    INNER JOIN property.PROPERTY           AS prop ON s.PropertyID  = prop.PropertyID
-    INNER JOIN service.SERVICE             AS svc  ON sa.ServiceID  = svc.ServiceID
-    INNER JOIN service.SERVICECATEGORY     AS sc   ON svc.CategoryID = sc.CategoryID
+FROM service.SERVICEAPPOINTMENT        AS sa
+INNER JOIN booking.STAY                AS s    ON sa.StayID      = s.StayID
+INNER JOIN property.PROPERTY           AS prop ON s.PropertyID   = prop.PropertyID
+INNER JOIN service.SERVICE             AS svc  ON sa.ServiceID   = svc.ServiceID
+INNER JOIN service.SERVICECATEGORY     AS sc   ON svc.CategoryID = sc.CategoryID
+WHERE ISNULL(sa.Status, N'Scheduled') <> N'Cancelled'
 GROUP BY
   sc.CategoryName,
   prop.PropertyName,
   DATEPART(HOUR, sa.ScheduledDateTime);
 GO
- 
--- Sample query — find peak hours for each category at each property,
--- ordered to surface the busiest slots first:
+
+-- Sample query: peak hours for each category at each property,
+-- ordered to surface the busiest slots first
 -- SELECT *
 -- FROM service.vw_ServiceUtilizationByHour
 -- ORDER BY PropertyName, CategoryName, AppointmentCount DESC;
